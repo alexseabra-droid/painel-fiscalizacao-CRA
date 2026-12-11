@@ -1,0 +1,10 @@
+{
+ "sistema": "Painel da Fiscalização CRA",
+ "geradoEm": "2026-12-11T13:45:30.787Z",
+ "codes": {
+  "a4ddd9722d5effa04fccecd931e9318c89f10960adaa081a37abd6f4f4d5b543": "consulta",
+  "9c9b4cb3348e2617c1115e56b18a3e3a80652f3e5b888d76972d008dbd2ded42": "consulta",
+  "3fbf040b2a5228aee95312eaa1ffff03ed8032d92d95e3307a20995330b55e1f": "consulta",
+  "bb779f63f90e9d891ee39df5a3628c11c9aefbd3d3ea0b8576fd492372a2aa9b": "completo"
+ }
+}
