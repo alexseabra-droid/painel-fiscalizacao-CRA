@@ -105,7 +105,7 @@ export function VideoPanel({ result, rows, extras, reloadKey = 0 }: Props) {
     return (await import('../lib/executiveDeck')).buildExecutiveDeck(buildExecutiveData(rows, y, extras), { consolidated })
   }
   /** Quadros que ficam fora da Consolidada (pedido de 10/12/2026): capa do executivo, comparativo anual de multas pagas, Registro PJ por fiscal e lista de empresas. */
-  const consolidatedOut = (k: Exclude<Kind, 'todas'>, kicker = '') => (k === 'resumo' && (kicker.startsWith('META DE') || (kicker.startsWith('ENCAMINHADO PARA COBRANÇA') && payments.length > 0))) || (k === 'executivo' && (kicker.startsWith('RELATÓRIO EXECUTIVO') || kicker.includes('TRAMITAÇÃO OPERACIONAL'))) || (k === 'pagas' && kicker === 'COMPARATIVO ANUAL') || (k === 'registro' && (kicker === 'POR FISCAL' || kicker === 'EMPRESAS' || kicker === 'COMPARATIVO COM O TOTAL'))
+  const consolidatedOut = (k: Exclude<Kind, 'todas'>, kicker = '') => (k === 'resumo' && (kicker.startsWith('META DE') || (kicker.startsWith('ENCAMINHADO PARA COBRANÇA') && payments.length > 0))) || (k === 'executivo' && (kicker.startsWith('RELATÓRIO EXECUTIVO') || kicker.includes('TRAMITAÇÃO OPERACIONAL'))) || (k === 'pagas' && kicker === 'COMPARATIVO ANUAL') || (k === 'registro' && (kicker === 'POR FISCAL' || kicker === 'EMPRESAS'))
   /** "Todas as apresentações": sem evolução das metas, metas do setor e Inadimplência PJ (pedido do Alexandre); continuam disponíveis uma a uma. */
   const todas = useMemo(() => kinds.filter((k) => k !== 'metas' && k !== 'setor' && k !== 'inad'), [kinds])
   /** Data da consulta: base de processos (Sisdoc) ou, nas apresentações só de recebimentos, o relatório do SISCAF. */
