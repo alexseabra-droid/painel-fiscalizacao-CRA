@@ -24,7 +24,7 @@ describe('modo demonstração (pedido de 11/12/2026)', () => {
     setDemo(true)
     try {
       expect(isDemo()).toBe(true)
-      expect(loadCobranca()).toEqual([])
+      expect(loadCobranca().length).toBeGreaterThan(10) // cobrança FICTÍCIA
       expect(saveCobranca([])).toBe(false)
       expect(await publishSummary({} as never)).toContain('demonstração')
     } finally { setDemo(false) }
@@ -44,4 +44,19 @@ describe('e-mail da demonstração', () => {
 
 it('mailto com destinatário', () => {
   expect(demoMailto('https://x.y/', 'CRA-XX', 'fulano@exemplo.com').startsWith('mailto:fulano@exemplo.com?subject=')).toBe(true)
+})
+
+describe('relatórios fictícios da demonstração', () => {
+  it('recebimentos, registros e cobrança ligados às empresas inventadas, sem dado real', async () => {
+    const { demoFinance } = await import('../demo')
+    const f = demoFinance(new Date(2026, 11, 13))
+    expect(f.payments.length).toBeGreaterThan(100)
+    expect(f.registros.length).toBeGreaterThan(50)
+    const base = demoBase(new Date(2026, 11, 13)), cn = new Set(base.rows.map((r) => r.numeroCNPJ.replace(/\D/g, '')))
+    expect(f.payments.every((p) => cn.has(p.cnpj) && /EXEMPLO|FICTÍCIA/.test(p.name))).toBe(true)
+    expect(f.payments.some((p) => /multa/i.test(p.tipo))).toBe(true)
+    expect(f.payments.some((p) => /anuidade/i.test(p.tipo))).toBe(true)
+    expect(f.registros.some((r) => cn.has(r.cnpj))).toBe(true)
+    expect(f.registros.every((r) => r.number.startsWith('DEMO-'))).toBe(true)
+  })
 })

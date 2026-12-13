@@ -3,7 +3,7 @@
  * Não vêm das bases: a lista é colada na aba Multas pagas e fica só neste navegador, separada por regional.
  */
 import { REGIONAL } from './config'
-import { isDemo } from './demo'
+import { demoFinance, isDemo } from './demo'
 
 export type Cobranca = { text: string; date: string; value: number }
 const key = () => `fiscflux:cobranca:${REGIONAL.sigla}`
@@ -31,7 +31,7 @@ export function parseList(text: string): { items: Cobranca[]; ignored: string[] 
 }
 
 export function loadCobranca(): Cobranca[] {
-  if (isDemo()) return []
+  if (isDemo()) return demoFinance().cobranca
   try { const v = JSON.parse(localStorage.getItem(key()) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] }
 }
 export function saveCobranca(items: Cobranca[]): boolean {

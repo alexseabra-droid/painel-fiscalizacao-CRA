@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx'
-import { isDemo } from './demo'
+import { demoFinance, isDemo } from './demo'
 import { askPersistence } from './savedBases'
 import { normText } from './city'
 import { IA_SUBJECT_KEY, SUBJECT_READ_KEY, informativeMotive, processNumberYear, type RawRow } from './processData'
@@ -33,7 +33,7 @@ const run = <T,>(db: IDBDatabase, mode: IDBTransactionMode, f: (s: IDBObjectStor
 })
 export async function saveRegistros(data: SavedRegistros): Promise<boolean> { if (isDemo()) return false; void askPersistence(); const db = await open(); if (!db) return false; const ok = await run(db, 'readwrite', (s) => s.put(data, KEY)); db.close(); return ok !== undefined }
 export async function loadRegistros(): Promise<SavedRegistros | null> {
-  if (isDemo()) return null // demonstração: nenhum relatório real
+  if (isDemo()) { return { fileName: 'Demonstração (dados fictícios).xlsx', loadedAt: new Date().toISOString(), registros: demoFinance().registros } } // demonstração: só dados fictícios
   const db = await open(); if (!db) return null
   const v = (await run(db, 'readonly', (s) => s.get(KEY))) as SavedRegistros | undefined; db.close()
   return v && Array.isArray(v.registros) ? v : null

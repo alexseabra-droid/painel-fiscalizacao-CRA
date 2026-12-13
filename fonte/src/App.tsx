@@ -86,6 +86,7 @@ function App() {
     const d = demoBase(new Date()), source = { rows: d.rows, extras: d.extras, previews: [] }
     setFiles([]); setParsed(source); setParseErrors([]); setRestoredNote('')
     await runProcess(source, [], false)
+    setReceiptsKey((k) => k + 1); setRegistrosKey((k) => k + 1)
     setTab('geral')
   }
   useEffect(() => { if (demoLink && !demo && access.status !== 'loading' && (isAdmin || demoGuest)) void startDemo() }, [demoLink, access.status])
@@ -272,7 +273,7 @@ function App() {
 
     <main className="main-content">
       <header className="topbar"><div><p className="eyebrow">{result ? 'PAINEL DA FISCALIZAÇÃO / ' + (TABS.find((t) => t.id === tab)?.hint || '').toUpperCase() : 'CENTRAL OPERACIONAL'}</p><h1>{result ? TABS.find((t) => t.id === tab)?.label : 'Do upload ao relatório.'}</h1></div><div className="topbar-side"><button type="button" className="share-button" onClick={() => setSharing(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M14 6l6 6-6 6M4 5v14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>Compartilhar</button>{access.status === 'owner' && <button type="button" className="share-button" onClick={() => setAccessOpen(true)} title="Quem pode usar o painel">Acessos</button>}{isAdmin && (demo ? <button type="button" className="share-button" onClick={exitDemo} title="Volta para as suas bases">Sair da demonstração</button> : <button type="button" className="share-button" onClick={() => void startDemo()} title="Mostrar as telas com dados fictícios, sem carregar bases">Demonstração</button>)}{access.status === 'granted' && access.level === 'consulta' && <span className="access-badge" title="Você pode ver os painéis, sem baixar relatórios">Só consulta</span>}<div className="today"><span>DATA-BASE</span><strong>{todayLabel}</strong></div></div></header>
-      {demo && <div role="status" style={{ margin: '0 0 14px', padding: '10px 14px', borderRadius: 10, background: '#fff4d6', border: '1px solid #e2b93b', fontSize: 14 }}><strong>MODO DEMONSTRAÇÃO — dados fictícios.</strong> Fiscais, empresas, CNPJ e números são inventados; nada é gravado e as abas de relatórios do SISCAF ficam ocultas. {isAdmin && <><button type="button" className="ghost-button" onClick={() => void copyDemoLink()} title="Copia o link para enviar a quem você quiser: abre só os dados fictícios">Copiar link da demonstração</button> <button type="button" className="ghost-button" onClick={exitDemo}>Sair da demonstração</button></>}{linkNote && <div style={{ marginTop: 6, fontSize: 13 }}>{linkNote}</div>}</div>}
+      {demo && <div role="status" style={{ margin: '0 0 14px', padding: '10px 14px', borderRadius: 10, background: '#fff4d6', border: '1px solid #e2b93b', fontSize: 14 }}><strong>MODO DEMONSTRAÇÃO — dados fictícios.</strong> Fiscais, empresas, CNPJ e números são inventados; recebimentos, registros de PJ e cobrança também são fictícios; nada é gravado. Só o Diário de bordo (anotações do dono) fica de fora. {isAdmin && <><button type="button" className="ghost-button" onClick={() => void copyDemoLink()} title="Copia o link para enviar a quem você quiser: abre só os dados fictícios">Copiar link da demonstração</button> <button type="button" className="ghost-button" onClick={exitDemo}>Sair da demonstração</button></>}{linkNote && <div style={{ marginTop: 6, fontSize: 13 }}>{linkNote}</div>}</div>}
       {sharing && <SharePanel onClose={() => setSharing(false)} />}
       {accessOpen && <AccessPanel onClose={() => setAccessOpen(false)} />}
       {regionalOpen && canDownload(access) && <RegionalPanel onClose={() => setRegionalOpen(false)} />}
@@ -346,7 +347,7 @@ function App() {
           <DiarioTab />
         </div>}
         {tabAllowed(access, 'outras') && <div className="tab-panel" hidden={tab !== 'outras'}>
-          {isAdmin && <MelhoriasPanel />}
+          {isAdmin && !demo && <MelhoriasPanel />}
           <OutrasInformacoes rows={parsed.rows} asOf={(fullResult || result).generatedAt || new Date()} onOpenProcess={(n) => applyFilter({ search: n })} onFilter={(place) => applyFilter({ place })} />
         </div>}
         {tabAllowed(access, 'registro') && <div className="tab-panel" hidden={tab !== 'registro'}>
@@ -356,7 +357,7 @@ function App() {
           {buildingReports && <p className="results-building" role="status"><span className="spinner dark" /> Montando os relatórios em Excel, PDF e ZIP…</p>}
           <VideoPanel result={fullResult || result} rows={parsed.rows} extras={parsed.extras} reloadKey={receiptsKey + registrosKey * 1000} />
           <DownloadPanel generatedFiles={generatedFiles} download={download} />
-          {isAdmin && <MobilePublishPanel rows={parsed.rows} extras={parsed.extras} auto={autoSummary} onAutoChange={changeAuto} status={summaryStatus} result={fullResult || result} files={files.map((file) => file.name)} />}
+          {isAdmin && !demo && <MobilePublishPanel rows={parsed.rows} extras={parsed.extras} auto={autoSummary} onAutoChange={changeAuto} status={summaryStatus} result={fullResult || result} files={files.map((file) => file.name)} />}
         </div>}
       </section>}
     </main>

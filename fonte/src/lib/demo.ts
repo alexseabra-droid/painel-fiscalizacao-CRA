@@ -9,8 +9,8 @@ import type { RawRow } from './processData'
 let on = false
 export const isDemo = () => on
 export const setDemo = (v: boolean) => { on = v }
-/** Abas que dependem de relatórios reais guardados no navegador: ficam fora da demonstração. */
-export const DEMO_HIDDEN = ['bases', 'pagas', 'cobranca', 'inad', 'registro', 'outras', 'diario']
+/** Só o Diário de bordo (anotações pessoais do dono) fica fora da demonstração; as demais abas usam relatórios FICTÍCIOS gerados aqui. */
+export const DEMO_HIDDEN = ['diario']
 
 export const DEMO_FISCAIS = ['ANA PAULA EXEMPLO', 'BRUNO FICTÍCIO SANTOS', 'CARLA DEMONSTRAÇÃO LIMA']
 const CIDADES = ['Salvador', 'Salvador', 'Salvador', 'Feira de Santana', 'Vitória da Conquista', 'Camaçari', 'Lauro de Freitas', 'Itabuna', 'Ilhéus', 'Juazeiro', 'Barreiras', 'Porto Seguro']
@@ -88,4 +88,56 @@ export async function loadDemoEmail(): Promise<string> {
 }
 export async function saveDemoEmail(email: string): Promise<boolean> {
   try { const { writeOwnerDoc } = await import('./acesso'); return await writeOwnerDoc(DEMO_DOC, { email: email.trim() }) } catch { return false }
+}
+
+/** Recebimentos, registros de PJ e cobrança FICTÍCIOS, ligados pelo CNPJ às empresas inventadas da base de demonstração (mesma semente: sempre os mesmos números). */
+export type DemoFinance = {
+  payments: { cnpj: string; name: string; date: string; valor: number; tipo: string; exercicio: string; parcela: string; forma: string }[]
+  registros: { cnpj: string; name: string; number: string; inscricao: string; requerimento: string; tipo: string; situacao: string; cidade: string }[]
+  cobranca: { text: string; date: string; value: number }[]
+}
+let finCache: { key: string; v: DemoFinance } | null = null
+const isoD = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export function demoFinance(today = new Date()): DemoFinance {
+  const key = isoD(today.getTime()); if (finCache?.key === key) return finCache.v
+  const base = demoBase(today), r = rng(7311), now = today.getTime()
+  const byProc = new Map<string, typeof base.rows>()
+  for (const row of base.rows) { const l = byProc.get(row.numeroProcesso) || []; l.push(row); byProc.set(row.numeroProcesso, l) }
+  const payments: DemoFinance['payments'] = [], registros: DemoFinance['registros'] = []
+  const seen = new Set<string>(), TIPOS_MULTA = ['Multa Falta de Registro Pessoa Jurídica', 'Multa Falta do Administrador Responsável Técnico', 'Multa por Inadimplência']
+  let reg = 0
+  for (const [, list] of byProc) {
+    const f = list[0]; if (!f.numeroCNPJ || seen.has(f.numeroCNPJ)) continue; seen.add(f.numeroCNPJ)
+    const cnpjD = f.numeroCNPJ.replace(/\D/g, ''), name = String(f.nomeFiscalizado), t0 = list[0].dataAndamento!.getTime()
+    const ai = list.find((x) => String(x.andamento).includes('FISC - AI'))
+    if (ai && r() < 0.42) { // multa paga (à vista, boleto parcelado ou cartão)
+      const t = ai.dataAndamento!.getTime(), tipo = String(f.motivoFiscalizacao).includes('RESPONSÁVEL') ? TIPOS_MULTA[1] : String(f.motivoFiscalizacao).includes('INADIMPL') ? TIPOS_MULTA[2] : TIPOS_MULTA[0]
+      const valor = Math.round((1500 + r() * 7500) * 100) / 100, card = r() < 0.35, n = r() < 0.5 ? 1 : [3, 6, 10][Math.floor(r() * 3)]
+      const done = card ? n : Math.min(n, 1 + Math.floor(r() * n))
+      for (let k = 1; k <= done; k++) { const dt = t + (25 + Math.floor(r() * 60) + (k - 1) * 30) * DAY; if (dt > now) break; payments.push({ cnpj: cnpjD, name, date: isoD(dt), valor: Math.round((valor / n) * 100) / 100, tipo, exercicio: String(new Date(t).getFullYear()), parcela: `${k}/${n}`, forma: card ? 'Cartão de crédito' : 'Boleto' }) }
+    }
+    if (r() < 0.45) { // anuidade PJ (Inadimplência PJ)
+      const dt = t0 + (10 + Math.floor(r() * 120)) * DAY
+      if (dt <= now) payments.push({ cnpj: cnpjD, name, date: isoD(dt), valor: Math.round((900 + r() * 2600) * 100) / 100, tipo: 'Anuidade Pessoa Jurídica', exercicio: String(new Date(t0).getFullYear()), parcela: '1/1', forma: r() < 0.5 ? 'Boleto' : 'PIX' })
+    }
+    if (String(f.motivoFiscalizacao).includes('REGISTRO DE PESSOA JURÍDICA') && r() < 0.32) { // PJ que se registrou depois do processo
+      const dt = t0 + (20 + Math.floor(r() * 160)) * DAY
+      if (dt <= now) { reg++; registros.push({ cnpj: cnpjD, name, number: `DEMO-${String(reg).padStart(4, '0')}`, inscricao: isoD(dt + 6 * DAY), requerimento: isoD(dt), tipo: r() < 0.88 ? 'Principal' : 'Secundário', situacao: 'Ativo', cidade: String(f.cidade) }) }
+    }
+  }
+  for (let i = 0; i < 90; i++) { // PJ registradas que não vieram da fiscalização
+    const dt = now - Math.floor(r() * 700) * DAY, id = 95000000 + i
+    registros.push({ cnpj: cnpj(id).replace(/\D/g, ''), name: `EMPRESA SEM PROCESSO ${String(i + 1).padStart(3, '0')} LTDA`, number: `DEMO-X${String(i + 1).padStart(3, '0')}`, inscricao: isoD(dt), requerimento: isoD(dt - 5 * DAY), tipo: 'Principal', situacao: 'Ativo', cidade: CIDADES[i % CIDADES.length] })
+  }
+  payments.sort((a, b) => a.date.localeCompare(b.date))
+  const cobranca: DemoFinance['cobranca'] = []
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+  let ci = 0; const y = today.getFullYear()
+  for (const yy of [y - 2, y - 1, y]) for (let m = 0; m < 12; m++) {
+    const dt = new Date(yy, m, 8 + Math.floor(r() * 18)); if (dt.getTime() > now) break
+    ci += 1 + Math.floor(r() * 4)
+    const br = `${String(dt.getDate()).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}/${yy}`
+    cobranca.push({ text: `CI Nº. ${ci} - ${MESES[m]} ${yy} - enviado em ${br}`, date: isoD(dt.getTime()), value: Math.round((90000 + r() * 210000) * 100) / 100 })
+  }
+  const v = { payments, registros, cobranca }; finCache = { key, v }; return v
 }
