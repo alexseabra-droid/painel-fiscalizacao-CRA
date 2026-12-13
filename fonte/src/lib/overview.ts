@@ -18,7 +18,7 @@ const pc = (a: number, b: number) => (b ? (a / b * 100).toLocaleString('pt-BR', 
 const SHORT: Record<number, string> = { 1: 'Abrir processos de Prospecta PJ', 2: 'Abrir processos de Falta de RT', 3: 'Abrir processos de Prospecta PF', 4: 'Arquivar 70% dos abertos no ano (até 30/09)', 5: 'Estoque: abertos até 2024', 6: 'Estoque: abertos em 2025', 7: 'Multa de autuação PJ', 8: 'Multa de autuação RT', 9: 'Processos encaminhados à Plenária' }
 
 export type OverviewLine = { text: string; tone?: 'good' | 'bad' | 'muted' | 'money'; strong?: string }
-export type OverviewCard = { key: TabId | 'cobranca' | 'juridico' | 'cfa' | 'inicio' | 'abertos' | 'procResumo'; kicker: string; value: string; lines: OverviewLine[]; goals?: { id: number; label: string; title: string; pctText: string; reached: boolean; done: number; planned: number }[]; table?: string[][]; chart?: { label: string; ia: number; semIa: number; total: number; strong?: boolean }[]; tab: TabId; tabLabel: string; /** Detalhe de processos: vai para a seção Panorama dos processos, não para a Visão geral. */ detail?: boolean; /** Só na tela (fora do celular). */ screenOnly?: boolean }
+export type OverviewCard = { key: TabId | 'cobranca' | 'juridico' | 'cfa' | 'inicio' | 'abertos' | 'procResumo'; kicker: string; value: string; lines: OverviewLine[]; goals?: { id: number; label: string; title: string; pctText: string; reached: boolean; done: number; planned: number }[]; table?: string[][]; chart?: { label: string; ia: number; semIa: number; total: number; ativos?: number; strong?: boolean }[]; tab: TabId; tabLabel: string; /** Detalhe de processos: vai para a seção Panorama dos processos, não para a Visão geral. */ detail?: boolean; /** Só na tela (fora do celular). */ screenOnly?: boolean }
 export type OverviewData = { year: number; cards: OverviewCard[] }
 
 /** Base com menos fiscais que o setor (ex.: um fiscal carregou só a dele): as metas do setor ficam parciais (pedido de 11/12/2026). */
@@ -55,8 +55,7 @@ export function computeOverview(result: ProcessingResult, rows: RawRow[], extras
         { text: `${n(I.stay.total)} dos ${n(I.start.total)} ativos de ${d0} continuam ativos (${n(I.finalized.total)} finalizados)` },
         ...(A.total ? [{ text: `${n(A.total)} abertos em ${A.year}, ${n(A.ativos)} ainda ativos` }] : [])] })
     if (A.total) cards.push({ detail: true, key: 'abertos', tab: 'panorama', tabLabel: 'Panorama dos processos', kicker: `PROCESSOS ABERTOS EM ${A.year}, POR MÊS`, value: `${n(A.total)} abertos`,
-      chart: A.months.map((m) => ({ label: m.label, ia: m.ia, semIa: m.semIa, total: m.total })),
-      table: [['Mês', 'IA', 'Sem IA', 'Abertos', 'Ainda ativos'], ...A.months.map((m) => [m.label, n(m.ia), n(m.semIa), n(m.total), n(m.ativos)]), ['Total', n(A.months.reduce((x, m) => x + m.ia, 0)), n(A.months.reduce((x, m) => x + m.semIa, 0)), n(A.total), n(A.ativos)]],
+      chart: A.months.map((m) => ({ label: m.label, ia: m.ia, semIa: m.semIa, total: m.total, ativos: m.ativos })),
       lines: [{ text: `${n(A.ativos)} dos ${n(A.total)} abertos em ${A.year} continuam ativos.` }, { tone: 'muted', text: 'Mês = data do primeiro andamento do processo. Criado pela IA = mesma regra da Visão geral.' }] })
   }
   if (d.goals.length && canSee('setor')) {

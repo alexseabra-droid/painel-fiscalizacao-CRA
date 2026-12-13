@@ -19,7 +19,7 @@ export function ActivesChart({ bars }: { bars: NonNullable<OverviewCard['chart']
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 5, margin: '4px 0 8px' }}>
     <div style={{ fontSize: 12, display: 'flex', gap: 14 }}><span style={{ color: '#9a6f1f', fontWeight: 700 }}>■ Criados pela IA</span><span style={{ color: '#12776c', fontWeight: 700 }}>■ Sem IA</span></div>
     {bars.map((b) => <div key={b.label} style={{ opacity: hasStrong && !b.strong ? .5 : 1 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: b.strong ? 14 : 12, fontWeight: b.strong ? 800 : 500, color: '#13315c' }}><span>{b.label}</span><span>{n(b.total)} <span style={{ fontWeight: 400, opacity: .75 }}>(IA {n(b.ia)} • sem IA {n(b.semIa)})</span></span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: b.strong ? 14 : 12, fontWeight: b.strong ? 800 : 500, color: '#13315c' }}><span>{b.label}</span><span>{n(b.total)} <span style={{ fontWeight: 400, opacity: .75 }}>(IA {n(b.ia)} • sem IA {n(b.semIa)})</span>{b.ativos !== undefined && <span style={{ fontWeight: 700, color: '#13315c' }}> • {n(b.ativos)} ainda abertos</span>}</span></div>
       <div style={{ display: 'flex', height: b.strong ? 26 : 14, width: `${Math.max(2, (b.total / max) * 100)}%`, borderRadius: 4, overflow: 'hidden', background: '#e6ecf3', outline: b.strong ? '2px solid #13315c' : undefined }} title={`${n(b.ia)} IA • ${n(b.semIa)} sem IA`}>
         <div style={{ width: `${b.total ? (b.ia / b.total) * 100 : 0}%`, background: '#c8963e' }} /><div style={{ flex: 1, background: '#1b998b' }} /></div>
     </div>)}
