@@ -153,7 +153,7 @@ export function registroPJStoryboard(d: import('./registroPJ').RegistroData): St
   const period = ys.length ? (ys[0].year === ys[ys.length - 1].year ? String(ys[0].year) : `${ys[0].year} a ${ys[ys.length - 1].year}`) : ''
   const slides: VSlide[] = [
     { kicker: `${REGIONAL.sigla} • REGISTRO PJ`, title: `${n(t.fromFisc)} PJ registradas vieram da fiscalização`,
-      kpis: [{ value: n(t.opened), label: `Processos abertos (${period})` }, { value: n(t.fromFisc), label: 'PJ registradas vindas da fiscalização' }, { value: pc(t.fromFisc, t.opened), label: '% registrados' }],
+      kpis: [{ value: n(t.opened), label: `Processos abertos (${period})` }, { value: n(t.fromFisc), label: 'PJ registradas vindas por processos de Fiscalização' }, { value: pc(t.fromFisc, t.opened), label: '% registrados' }],
       narration: `De ${period}, foram abertos ${n(t.opened)} processos de Falta de Registro de PJ; ${n(t.fromFisc)} pessoas jurídicas se registraram a partir deles, ${pc(t.fromFisc, t.opened)}.` },
     { kicker: 'POR ANO', title: 'Processos abertos e PJ registradas, por ano',
       bars: ys.map((y) => ({ label: String(y.year), value: y.fromFisc, text: n(y.fromFisc) })),

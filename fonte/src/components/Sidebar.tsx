@@ -12,7 +12,7 @@ export const TABS: { id: TabId; label: string; hint: string }[] = [
   { id: 'processos', label: 'Acompanhamento dos Processos', hint: 'Tabela com filtros' },
   { id: 'cobranca', label: 'Cobrança', hint: 'Multas encaminhadas para cobrança e multas pagas' },
   { id: 'inad', label: 'Fiscalização Inadimplência PJ (resultados)', hint: 'Quem pagou e quanto' },
-  { id: 'registro', label: 'Fiscalização Registro PJ (resultados)', hint: 'PJ registradas vindas da fiscalização' },
+  { id: 'registro', label: 'Fiscalização Registro PJ (resultados)', hint: 'PJ registradas vindas por processos de Fiscalização' },
   { id: 'outras', label: 'Outras informações', hint: 'Processos no Jurídico e no CFA' },
   { id: 'diario', label: 'Diário de bordo', hint: 'Problemas operacionais que afetam as metas (só o dono)' },
   { id: 'relatorios', label: 'Relatórios', hint: 'Downloads, PPTX e celular' },
