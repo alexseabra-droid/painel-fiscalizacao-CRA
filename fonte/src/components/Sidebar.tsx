@@ -1,6 +1,6 @@
 import markUrl from '../assets/fiscflux-mark.svg'
 import { CUSTOM_GOALS, META_RULES, REGIONAL } from '../lib/config'
-export type TabId = 'bases' | 'geral' | 'fiscais' | 'setor' | 'mensal' | 'motivos' | 'processos' | 'panorama' | 'pagas' | 'inad' | 'registro' | 'outras' | 'diario' | 'relatorios' | 'criterios'
+export type TabId = 'bases' | 'geral' | 'fiscais' | 'setor' | 'mensal' | 'motivos' | 'processos' | 'panorama' | 'pagas' | 'cobranca' | 'inad' | 'registro' | 'outras' | 'diario' | 'relatorios' | 'criterios'
 export const TABS: { id: TabId; label: string; hint: string }[] = [
   { id: 'bases', label: 'Bases', hint: 'Planilhas em uso: incluir, trocar e remover' },
   { id: 'geral', label: 'Visão geral', hint: 'Resumo, ativos e finalizados' },
@@ -10,7 +10,7 @@ export const TABS: { id: TabId; label: string; hint: string }[] = [
   { id: 'motivos', label: 'Motivos e fases', hint: 'Motivos, fases por fiscal' },
   { id: 'panorama', label: 'Panorama dos processos', hint: 'Ativos, origem em 01/01 e aberturas por mês' },
   { id: 'processos', label: 'Processos', hint: 'Tabela com filtros' },
-  { id: 'pagas', label: 'Multas pagas', hint: 'Recebimentos por mês e geradas × pagas no ano' },
+  { id: 'cobranca', label: 'Cobrança', hint: 'Multas encaminhadas para cobrança e multas pagas' },
   { id: 'inad', label: 'Inadimplência PJ', hint: 'Quem pagou e quanto' },
   { id: 'registro', label: 'Registro PJ', hint: 'PJ registradas vindas da fiscalização' },
   { id: 'outras', label: 'Outras informações', hint: 'Processos no Jurídico e no CFA' },

@@ -62,7 +62,10 @@ function App() {
   const [processing, setProcessing] = useState(false)
   const [fullResult, setFullResult] = useState<ProcessingResult | null>(null)
   const [yearFilter, setYearFilter] = useState(ALL_YEARS)
-  const [tab, setTab] = useState<TabId>('geral')
+  const [tab, setTabRaw] = useState<TabId>('geral')
+  const [cobSub, setCobSub] = useState<'enc' | 'pagas'>('enc')
+  /** "Multas pagas" agora é subseção de Cobrança: quem pede a aba antiga abre a subseção certa. */
+  const setTab = (t: TabId) => { if (t === 'pagas') { setCobSub('pagas'); setTabRaw('cobranca') } else { if (t === 'cobranca') setCobSub('enc'); setTabRaw(t) } }
   // Lista de autorizados (acesso.ts): o criador cadastra quem usa o painel; completo baixa relatórios, consulta só vê.
   // Cada pessoa usa as próprias planilhas, no próprio navegador.
   const accessPromise = useMemo(() => resolveAccess(), [])
@@ -316,8 +319,11 @@ function App() {
         {tabAllowed(access, 'setor') && <div className="tab-panel" hidden={tab !== 'setor'}>
           <SectorGoalsTab rows={parsed.rows} extras={parsed.extras} result={fullResult || result} allowExport={allowReports} onOpenProcesses={(numbers, label) => applyFilter({ numbers, listLabel: label })} />
         </div>}
-        {tabAllowed(access, 'pagas') && <div className="tab-panel" hidden={tab !== 'pagas'}>
-          <MultasPagas rows={parsed.rows} extras={parsed.extras} allowExport={allowReports} reloadKey={receiptsKey} onReceiptsChange={() => setReceiptsKey((k) => k + 1)} />
+        {tabAllowed(access, 'cobranca') && <div className="tab-panel" hidden={tab !== 'cobranca'}>
+          <div role="tablist" aria-label="Subseções de Cobrança" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '0 0 14px' }}>
+            {([['enc', 'Multas encaminhadas para cobrança'], ['pagas', 'Multas pagas']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={cobSub === id} className={cobSub === id ? 'primary-button' : 'secondary-button'} onClick={() => setCobSub(id)}>{label}</button>)}
+          </div>
+          <MultasPagas part={cobSub === 'enc' ? 'cobranca' : 'pagas'} rows={parsed.rows} extras={parsed.extras} allowExport={allowReports} reloadKey={receiptsKey} onReceiptsChange={() => setReceiptsKey((k) => k + 1)} />
         </div>}
         {tabAllowed(access, 'inad') && <div className="tab-panel" hidden={tab !== 'inad'}>
           <InadTab reloadKey={receiptsKey} onReceiptsChange={() => setReceiptsKey((k) => k + 1)} rows={parsed.rows} extras={parsed.extras} allowExport={allowReports} onOpenProcess={(n) => applyFilter({ search: n })} knownProcesses={new Set((fullResult || result).allProcesses.map((r) => r.processNumber))} />

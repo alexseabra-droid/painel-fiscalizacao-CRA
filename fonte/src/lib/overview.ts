@@ -88,8 +88,8 @@ export function computeOverview(result: ProcessingResult, rows: RawRow[], extras
       return [String(a.year), a.informed ? brl(a.total) : 'não informado', v === null ? '—' : `${v >= 0 ? '+' : ''}${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`] })]
     const infAnos = anos.filter((a) => a.informed), somaAnos = infAnos.reduce((x, a) => x + a.total, 0)
     if (infAnos.length) table.push([`Soma ${anos[0].year}–${anos[anos.length - 1].year}`, brl(somaAnos), ''], ['Média por ano', brl(somaAnos / infAnos.length), ''])
-    cards.push({ key: 'cobranca', tab: 'pagas', tabLabel: 'Multas pagas', kicker: `ENCAMINHADO PARA COBRANÇA ${year}`, value: brl(cob.total), lines, table })  } else if (META_RULES && canSee('pagas')) {
-    cards.push({ key: 'cobranca', tab: 'pagas', tabLabel: 'Multas pagas', kicker: `ENCAMINHADO PARA COBRANÇA ${year}`, value: 'Não informado', lines: [{ tone: 'muted', text: `Cole a lista de CIs ao Financeiro de ${year} na aba Multas pagas ("Multas PJ encaminhadas para cobrança") e salve.` }] })
+    cards.push({ key: 'cobranca', tab: 'cobranca', tabLabel: 'Cobrança', kicker: `ENCAMINHADO PARA COBRANÇA ${year}`, value: brl(cob.total), lines, table })  } else if (META_RULES && canSee('pagas')) {
+    cards.push({ key: 'cobranca', tab: 'cobranca', tabLabel: 'Cobrança', kicker: `ENCAMINHADO PARA COBRANÇA ${year}`, value: 'Não informado', lines: [{ tone: 'muted', text: `Cole a lista de CIs ao Financeiro de ${year} na aba Multas pagas ("Multas PJ encaminhadas para cobrança") e salve.` }] })
   }
   if (d.inad && canSee('inad')) {
     const I = d.inad

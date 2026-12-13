@@ -10,7 +10,7 @@ let on = false
 export const isDemo = () => on
 export const setDemo = (v: boolean) => { on = v }
 /** Abas que dependem de relatórios reais guardados no navegador: ficam fora da demonstração. */
-export const DEMO_HIDDEN = ['bases', 'pagas', 'inad', 'registro', 'outras', 'diario']
+export const DEMO_HIDDEN = ['bases', 'pagas', 'cobranca', 'inad', 'registro', 'outras', 'diario']
 
 export const DEMO_FISCAIS = ['ANA PAULA EXEMPLO', 'BRUNO FICTÍCIO SANTOS', 'CARLA DEMONSTRAÇÃO LIMA']
 const CIDADES = ['Salvador', 'Salvador', 'Salvador', 'Feira de Santana', 'Vitória da Conquista', 'Camaçari', 'Lauro de Freitas', 'Itabuna', 'Ilhéus', 'Juazeiro', 'Barreiras', 'Porto Seguro']

@@ -68,7 +68,19 @@ function YearsChart({ series, sel, onPick, cut }: { series: { year: number; mont
   </figure>
 }
 
-export function MultasPagas({ reloadKey, onReceiptsChange, allowExport, rows, extras }: { reloadKey: number; onReceiptsChange: () => void; allowExport: boolean; rows: RawRow[]; extras?: Record<string, string[]> }) {
+/** Quadro dos últimos 3 anos encaminhados para cobrança, com soma e média por ano (pedido de 13/12/2026). */
+function CobrancaAnos({ items, year }: { items: Cobranca[]; year: number }) {
+  const anos = cobrancaLastYears(items, year), inf = anos.filter((a) => a.informed), soma = inf.reduce((x, a) => x + a.total, 0)
+  if (!anos.length) return null
+  return <div className="fiscal-dashboard-table-wrap" style={{ margin: '0 0 14px' }}><table className="fiscal-dashboard-table"><thead><tr><th>Ano</th><th>Valor encaminhado</th><th>Variação</th></tr></thead><tbody>
+    {anos.map((a, i) => { const p = anos[i - 1], v = a.informed && p?.informed && p.total ? (a.total / p.total - 1) * 100 : null
+      return <tr key={a.year}><td><strong>{a.year}</strong></td><td className="dashboard-number">{a.informed ? brl(a.total) : 'não informado'}</td><td className="dashboard-number">{v === null ? '—' : `${v >= 0 ? '+' : ''}${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}</td></tr> })}
+    {inf.length > 0 && <><tr style={{ fontWeight: 700, background: '#eef3f8' }}><td>Soma {anos[0].year}–{anos[anos.length - 1].year}</td><td className="dashboard-number">{brl(soma)}</td><td></td></tr>
+      <tr style={{ fontWeight: 700, background: '#eef3f8' }}><td>Média por ano</td><td className="dashboard-number">{brl(soma / inf.length)}</td><td></td></tr></>}
+  </tbody></table></div>
+}
+
+export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allowExport, rows, extras }: { part?: 'pagas' | 'cobranca'; reloadKey: number; onReceiptsChange: () => void; allowExport: boolean; rows: RawRow[]; extras?: Record<string, string[]> }) {
   const records = useMemo(() => computeMultas(rows, extras).records, [rows, extras])
   const [receipts, setReceipts] = useState<SavedReceipts | null>(null)
   const [note, setNote] = useState('')
@@ -119,7 +131,7 @@ export function MultasPagas({ reloadKey, onReceiptsChange, allowExport, rows, ex
     setNote([r.added ? `${r.added} relatório(s) incluído(s); em uso ${n(r.data?.payments.length || 0)} pagamentos sem repetição.${r.stored ? '' : ' Não foi possível guardar neste navegador.'}` : '', ...r.errors].filter(Boolean).join(' '))
     if (input.current) input.current.value = ''
   }
-  const cobY = isAll ? cobYears[0] ?? new Date().getFullYear() : sel
+  const cobY = part === 'cobranca' || isAll ? cobYears[0] ?? new Date().getFullYear() : sel
   const cobData = cobrancaYear(cob, cobY)
   const cobAoa = () => [['Encaminhamento', 'Data do envio', 'Valor (R$)'], ...cobData.list.map((c) => [c.text, fmtDate(c.date), c.value]), [`Total encaminhado para cobrança em ${cobY}`, '', cobData.total]]
   function saveCob() {
@@ -157,6 +169,7 @@ export function MultasPagas({ reloadKey, onReceiptsChange, allowExport, rows, ex
   }
 
   return <div className="fiscal-dashboard">
+    {part === 'pagas' && <>
     <div className="section-heading compact"><div><p className="eyebrow">MULTAS PAGAS</p><h3>Multas pagas por mês e geradas × pagas no ano</h3>
       <p>Pelo Relatório de Recebimentos Sintético do SISCAF (o mesmo da aba Inadimplência PJ). Conta a data do pagamento; estornos não entram. Fica guardado só neste navegador.</p>
       {META_RULES && <details style={{ fontSize: 13, margin: '4px 0 0' }}><summary>Tipos de débito considerados multa ({FINE_TYPES.length})</summary><ul style={{ margin: '6px 0', paddingLeft: 18 }}>{FINE_TYPES.map((t) => <li key={t}>{t}</li>)}</ul></details>}
@@ -178,7 +191,9 @@ export function MultasPagas({ reloadKey, onReceiptsChange, allowExport, rows, ex
         <div key={String(l)} style={{ flex: '1 1 220px', padding: '10px 14px', border: `1px solid ${b}`, borderRadius: 10, background: '#fff' }}><small style={{ display: 'block', opacity: .7 }}>{l}</small><strong style={{ fontSize: 22 }}>{n(Number(v))}</strong></div>)}
     </div>
 
-    <section style={{ margin: '0 0 14px', padding: '12px 14px', border: '1px solid #cfd8e6', borderRadius: 10, background: '#fff' }}>
+    </>}
+    {part === 'cobranca' && <><div className="section-heading compact"><div><p className="eyebrow">COBRANÇA</p><h3>Multas encaminhadas para cobrança</h3><p>Comunicações internas (CI) ao Financeiro, informadas pela coordenação; não vêm das bases.</p></div></div><CobrancaAnos items={cob} year={cobY} /></>}
+    {part === 'cobranca' && <section style={{ margin: '0 0 14px', padding: '12px 14px', border: '1px solid #cfd8e6', borderRadius: 10, background: '#fff' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <h4 style={{ margin: 0 }}>Multas PJ encaminhadas para cobrança em {cobY}</h4>
         {cobData.list.length > 0 && <strong style={{ fontSize: 22 }}>{brl(cobData.total)}</strong>}
@@ -197,8 +212,9 @@ export function MultasPagas({ reloadKey, onReceiptsChange, allowExport, rows, ex
         </tbody></table></div>
         <p style={{ fontSize: 12, opacity: .75, margin: '6px 0 0' }}>Comunicações internas (CI) ao Financeiro, informadas pela coordenação; não vêm das bases.{cobYears.length > 1 ? ` Outros anos na lista: ${cobYears.filter((y) => y !== cobY).join(', ')} (escolha o ano acima).` : ''}</p>
       </> : <p style={{ fontSize: 13, margin: '6px 0 0' }}>Nenhum encaminhamento informado para {cobY}.</p>}
-    </section>
+    </section>}
 
+    {part === 'pagas' && <>
     <YearsChart series={series} sel={sel} onPick={setYear} cut={all.reduce((m, p) => (p.date > m ? p.date : m), '')} />
 
     {isAll ? <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>Ano</th><th>Pagadores (CPF/CNPJ)</th><th>Empresas</th><th>Pessoas físicas</th><th>Pagamentos (parcelas)</th><th>Valor arrecadado</th></tr></thead><tbody>
@@ -248,6 +264,7 @@ export function MultasPagas({ reloadKey, onReceiptsChange, allowExport, rows, ex
     <p style={{ fontSize: 13 }}>Mesmo cruzamento do quadro por fiscal: o município é o do processo autuado ligado ao pagamento. Ordem pelo valor pago. Pagadores distintos (um CPF/CNPJ que pagou multas de processos em municípios diferentes aparece em cada um). "{NO_PROCESS}": pagador sem processo com Auto de Infração na planilha.</p>
     {(() => { const card = isAll ? sumVal : data.total.value, ok = Math.abs(byCity.total.value - card) < 0.01 && Math.abs(byFiscal.total.value - card) < 0.01
       return <p style={{ fontSize: 13, fontWeight: 700, color: ok ? '#0b7d4e' : '#b42318' }}>{ok ? `✓ Conferido: o total por município e o total por fiscal são iguais ao valor recebido do quadro geral (${brl(card)}), com os mesmos pagamentos de ${label}.` : `Atenção: total por município ${brl(byCity.total.value)} / por fiscal ${brl(byFiscal.total.value)} diferente do quadro geral ${brl(card)}.`}</p> })()}
+    </>}
     {note && <p role="status">{note}</p>}
   </div>
 }
