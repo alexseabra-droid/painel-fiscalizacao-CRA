@@ -1,6 +1,6 @@
 import { MetaProgress } from './MetaProgress'
 import { useMemo, useState } from 'react'
-import { META_YEAR, TARGET_PERCENT } from '../lib/config'
+import { META_YEAR, OFICIO_PROJECTION_DATE, TARGET_PERCENT } from '../lib/config'
 import { ALL_FISCALS_LABEL, computeFiscalGoalEvolution, finalizationYears, type FiscalGoalRow } from '../lib/dashboards'
 import { formatPercent, monthLabel } from '../lib/format'
 import { computeMeta, isHighlightedFiscal, type MetaRow, metaClosed } from '../lib/meta'
@@ -30,7 +30,24 @@ export function OficioNote({ result, meta }: { result: ProcessingResult; meta: N
   const withGoal = meta.total.oficioPending
   const withoutGoal = meta.rows.filter((r) => !r.applies).reduce((sum, r) => sum + r.oficioPending, 0)
   const outside = module - withGoal - withoutGoal
-  return <p style={{ fontSize: 13, margin: '10px 0 0' }}><strong>Conferência de Ofício Recurso ao CFA:</strong> o módulo Processos mostra {n(module)} = {n(withGoal)} dos fiscais com meta (linha Total) + {n(withoutGoal)} do Projeto IA (sem meta, fora do Total) + {n(outside)} de processos abertos em outros anos (não contam para a meta). A soma da coluna inclui o Projeto IA: {n(withGoal + withoutGoal)}.</p>
+  // Por fiscal: Acompanhamento dos Processos × meta. Fora da meta: abertos antes de 2026, abertos em janeiro (linha do Projeto IA) e prazo depois de 30/12.
+  const rec = new Map(result.processRecords.map((r) => [r.number, r]))
+  const iaName = meta.rows.find((r) => !r.applies)?.fiscal
+  const perFiscal = meta.rows.map((row) => {
+    const list = result.allProcesses.filter((r) => r.currentPhase === 'Ofício Recurso ao CFA' && r.fiscal === row.fiscal)
+    // abertos em janeiro de fiscais com meta passam para a linha do Projeto IA (regra de 09/12/2026): entram na contagem dela
+    const janFrom = (name: string) => result.allProcesses.filter((r) => r.currentPhase === 'Ofício Recurso ao CFA' && r.fiscal === name && rec.get(r.processNumber)?.year === META_YEAR && rec.get(r.processNumber)?.firstDate?.getMonth() === 0).length
+    const old = list.filter((r) => (rec.get(r.processNumber)?.year ?? META_YEAR) < META_YEAR).length
+    const jan = row.applies ? janFrom(row.fiscal) : 0
+    const late = list.filter((r) => { const q = rec.get(r.processNumber); return q && q.year === META_YEAR && q.oficioDue && q.oficioDue > OFICIO_PROJECTION_DATE }).length
+    const gained = !row.applies && iaName === row.fiscal ? meta.rows.filter((x) => x.applies).reduce((sum, x) => sum + janFrom(x.fiscal), 0) : 0
+    return { row, total: list.length, old, jan, late, gained }
+  })
+  return <div style={{ fontSize: 13, margin: '10px 0 0' }}>
+    <p style={{ fontSize: 13, margin: '10px 0 0' }}><strong>Conferência de Ofício Recurso ao CFA:</strong> o módulo Processos mostra {n(module)} = {n(withGoal)} dos fiscais com meta (linha Total) + {n(withoutGoal)} do Projeto IA (sem meta, fora do Total) + {n(outside)} de processos abertos em outros anos (não contam para a meta). A soma da coluna inclui o Projeto IA: {n(withGoal + withoutGoal)}.</p>
+    <p style={{ margin: '8px 0 2px' }}><strong>Por fiscal (Acompanhamento dos Processos × meta):</strong></p>
+    <ul style={{ margin: 0, paddingLeft: 18 }}>{perFiscal.map(({ row, total, old, jan, late, gained }) => <li key={row.fiscal}>{row.fiscal}: {n(total)} em Ofício no Acompanhamento; {n(row.oficioPending)} na meta{old ? `; ${n(old)} aberto(s) antes de ${META_YEAR}` : ''}{jan ? `; ${n(jan)} aberto(s) em janeiro (contam na linha do Projeto IA)` : ''}{late ? `; ${n(late)} com prazo após 30/12` : ''}{gained ? `; inclui ${n(gained)} abertos em janeiro dos demais fiscais` : ''}.</li>)}</ul>
+  </div>
 }
 
 export function FiscalGoalEvolution({ result }: { result: ProcessingResult }) {
