@@ -70,15 +70,8 @@ export function cobAnosFrame(anos: { year: number; total: number; count: number;
     table: [['Ano', 'Valor encaminhado'], ...anos.map((a) => [String(a.year), a.informed ? brl(a.total) : 'não informado']), ['SOMA', brl(tot)], ...(inf.length ? [['MÉDIA POR ANO', brl(Math.round((tot / inf.length) * 100) / 100)]] : [])],
     narration: `Encaminhado para cobrança nos últimos três anos: ` + anos.map((a) => `${a.year}, ${a.informed ? brl(a.total) : 'não informado'}`).join('; ') + '.' + (inf.length ? ` Soma ${brl(tot)}, média de ${brl(Math.round((tot / inf.length) * 100) / 100)} por ano.` : '') }
 }
-/** Multas PJ encaminhadas para cobrança (mesma lâmina do PPTX). */
-function cobSlide(d: PaidDeck): VSlide | null {
-  const C = d.cobranca; if (!C?.list.length) return null
-  return { kicker: 'ENCAMINHADO PARA COBRANÇA', title: `Multas PJ encaminhadas para cobrança em ${C.year}: ${brl(C.total)}`,
-    table: [['Encaminhamento', 'Data do envio', 'Valor'], ...C.list.map((c) => [c.text, c.date.split('-').reverse().join('/'), c.value < 0 ? `(${brl(-c.value)})` : brl(c.value)]), [`TOTAL ${C.year}`, '', brl(C.total)]],
-    narration: `Em ${C.year} foram encaminhados para cobrança ${brl(C.total)} em multas de pessoa jurídica.` }
-}
 export function multasPagasStoryboard(d: PaidDeck): Storyboard {
-  const withCity = (sb: Storyboard, label: string): Storyboard => { const c = [citySlide(d, label), instSlide(d, label), cobSlide(d), d.cobranca?.list.length && d.cobranca.anos ? cobAnosFrame(d.cobranca.anos) : null].filter((x): x is VSlide => Boolean(x)); if (!c.length) return sb; const sl = [...sb.slides]; sl.splice(sl.length - 1, 0, ...c); return { ...sb, slides: sl } }
+  const withCity = (sb: Storyboard, label: string): Storyboard => { const c = [citySlide(d, label), instSlide(d, label), d.cobranca?.list.length && d.cobranca.anos ? cobAnosFrame(d.cobranca.anos) : null].filter((x): x is VSlide => Boolean(x)); if (!c.length) return sb; const sl = [...sb.slides]; sl.splice(sl.length - 1, 0, ...c); return { ...sb, slides: sl } }
   return withCity(multasPagasStoryboardBase(d), d.year === 0 ? d.period || '' : String(d.year))
 }
 function multasPagasStoryboardBase(d: PaidDeck): Storyboard {

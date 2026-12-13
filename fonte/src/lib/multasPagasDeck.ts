@@ -132,16 +132,7 @@ export async function buildMultasPagasDeck(d: { year: number; period?: string; p
     note(s, "Boleto: só as parcelas já recebidas (ex.: 3 de 10). Cartão de crédito parcelado: considerado pago; parcelas ainda não creditadas estimadas pela média do parcelamento.", 5.6)
   }
 
-  // Multas PJ encaminhadas para cobrança (CIs ao Financeiro informadas na aba; pedido de 10/12/2026)
-  if (d.cobranca && d.cobranca.list.length) {
-    const C = d.cobranca
-    s = pres.addSlide({ masterName: "CONTEUDO" }); title(s, "ENCAMINHADO PARA COBRANÇA", "Multas PJ encaminhadas para cobrança em " + C.year + ": " + brl(C.total))
-    const t = [[hdr("Encaminhamento"), hdr("Data do envio"), hdr("Valor")]]
-    for (const c of C.list) t.push([cell(c.text, { align: "left" }), cell(c.date.split("-").reverse().join("/"), { align: "center" }), cell(c.value < 0 ? "(" + brl(-c.value) + ")" : brl(c.value), c.value < 0 ? { color: "B42318" } : {})])
-    t.push([cell("Total encaminhado para cobrança em " + C.year, Object.assign({ align: "left" }, TOT)), cell("", TOT), cell(brl(C.total), TOT)])
-    s.addTable(t, { x: 0.5, y: 1.3, w: 12.3, colW: [8.1, 1.8, 2.4], rowH: Math.min(0.3, 5.1 / t.length), margin: [0, 0.05, 0, 0.05], border: { type: "solid", pt: 0.5, color: K.line } })
-    note(s, "Comunicações internas (CI) ao Financeiro informadas pela coordenação. Valor entre parênteses = retirada da execução fiscal (diminui o total)." + (C.removed ? " Enviado " + brl(C.sent) + "; retiradas " + brl(-C.removed) + "." : ""), 6.5)
-  }
+  // (lâmina com a lista de CIs removida dos relatórios a pedido de 13/12/2026; segue só na tela)
 
   // Encaminhado para cobrança nos últimos 3 anos (pedido de 12/12/2026)
   if (d.cobranca && d.cobranca.list.length && d.cobranca.anos) cobrancaAnosSlide(pres, d.cobranca.anos, { title, hdr, cell, TOT, note, K, brl, n })
