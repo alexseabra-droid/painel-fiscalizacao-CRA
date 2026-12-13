@@ -251,7 +251,7 @@ function App() {
     <div className="ms-head"><div><h1>Painel da Fiscalização CRA • Diário de bordo</h1></div></div>
     {isAdmin ? <DiarioTab standalone /> : <div className="ms-msg" role="status">O Diário de bordo é só para o dono do painel.</div>}
     <p style={{ textAlign: 'center', marginTop: 22 }}><button className="ms-btn" onClick={() => { window.location.hash = 'resumo' }}>Voltar ao resumo</button></p></div></div>
-  if (showSummary) return <MobileSummary onOpenFull={() => { window.location.hash = 'completo' }} />
+  if (showSummary) return <MobileSummary owner={isAdmin} onOpenFull={() => { window.location.hash = 'completo' }} />
 
   return <div className="app-shell">
     <Sidebar hasRows={hasRows} hasResult={Boolean(result)} tab={tab} onTab={(next) => { setTab(next); window.scrollTo({ top: 0 }) }} allowReports={allowReports} tabAllowed={(t) => tabAllowed(access, t)} onRegional={() => setRegionalOpen(true)} />

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
-import { computeInad, isInadType, summarizeInad, clearReceipts, loadReceipts, addReceiptFiles, receiptSources, type SavedReceipts } from '../lib/recebimentos'
+import { computeInad, isInadType, summarizeInad, clearReceipts, loadReceipts, addReceiptFiles, receiptSources, type SavedReceipts, type InadRecord } from '../lib/recebimentos'
 import { saveFile } from '../lib/saveFile'
 import type { RawRow } from '../lib/processData'
 import { META_YEAR } from '../lib/config'
@@ -13,6 +13,20 @@ const stamp = (s: string) => (s ? new Date(s).toLocaleString('pt-BR') : '')
 const PAGE = 40
 
 /** Aba Inadimplência PJ: dos fiscalizados por inadimplência (PJ), quantos pagaram e quanto, pela última planilha de recebimentos carregada. */
+type SortKey = 'fiscalizado' | 'processos' | 'abertura' | 'ai' | 'fase' | 'pagou' | 'parcelamento' | 'valor' | 'ultimo'
+function sortValue(r: InadRecord, k: SortKey): string | number | null {
+  switch (k) {
+    case 'fiscalizado': return r.inspected
+    case 'processos': return r.processes[0] || null
+    case 'abertura': return r.opened ? r.opened.getTime() : null
+    case 'ai': return r.aiDate ? r.aiDate.getTime() : null
+    case 'fase': return r.phase
+    case 'pagou': return r.paidCount
+    case 'parcelamento': return r.parcelamento || null
+    case 'valor': return r.paidCount ? r.paidValue : null
+    case 'ultimo': return r.lastPayment || null
+  }
+}
 export function InadTab({ rows, extras, allowExport, onOpenProcess, knownProcesses, reloadKey, onReceiptsChange }: Props) {
   const [saved, setSaved] = useState<SavedReceipts | null>(null)
   const [message, setMessage] = useState('')
@@ -22,7 +36,19 @@ export function InadTab({ rows, extras, allowExport, onOpenProcess, knownProcess
   useEffect(() => { if (reloadKey) void loadReceipts().then(setSaved) }, [reloadKey])
   const all = useMemo(() => { const d = computeInad(rows, extras || {}, saved?.payments || []); return summarizeInad(d.records.filter((r) => r.opened?.getFullYear() === META_YEAR)) }, [rows, extras, saved])
   const data = all
-  const list = useMemo(() => data.records.filter((r) => status === 'Todos' || (status === 'Pagaram' && r.paidCount > 0) || (status === 'Não pagaram' && r.paidCount === 0)), [data, status])
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null)
+  const filtered = useMemo(() => data.records.filter((r) => status === 'Todos' || (status === 'Pagaram' && r.paidCount > 0) || (status === 'Não pagaram' && r.paidCount === 0)), [data, status])
+  // Clique no título da coluna reorganiza a tabela (pedido de 13/12/2026); vazios ficam sempre no fim.
+  const list = useMemo(() => {
+    if (!sort) return filtered
+    const col = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
+    return [...filtered].sort((a, b) => { const x = sortValue(a, sort.key), y = sortValue(b, sort.key)
+      if (x === null || x === '') return y === null || y === '' ? 0 : 1
+      if (y === null || y === '') return -1
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : col.compare(String(x), String(y))) * sort.dir })
+  }, [filtered, sort])
+  const sortBy = (key: SortKey) => { setSort((c) => (c?.key === key ? { key, dir: c.dir === 1 ? -1 : 1 } : { key, dir: 1 })); setPage(0) }
+  const th = (key: SortKey, label: string) => <th key={key} onClick={() => sortBy(key)} aria-sort={sort?.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} title="Clique para ordenar" style={{ cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}>{label}{sort?.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ' ↕'}</th>
   const pages = Math.max(1, Math.ceil(list.length / PAGE)), cur = Math.min(page, pages - 1)
   const t = data.totals
 
@@ -75,7 +101,7 @@ export function InadTab({ rows, extras, allowExport, onOpenProcess, knownProcess
         <div className="metric-card"><span>% que pagou</span><strong>{t.inspected ? (t.paid / t.inspected * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0'}%</strong></div>
         <div className="metric-card"><span>Valor pago</span><strong style={{ fontSize: 26 }}>{brl(t.value)}</strong></div></div>
       <h4>Fiscalizados ({list.length.toLocaleString('pt-BR')})</h4>
-      <div className="data-table-wrap"><table><thead><tr><th>Fiscalizado</th><th>Processo(s)</th><th>Abertura</th><th>Data do A.I.</th><th>Fase atual</th><th>Pagou?</th><th>Parcelamento</th><th>Valor pago</th><th>Último pagamento</th></tr></thead><tbody>
+      <div className="data-table-wrap"><table><thead><tr>{th('fiscalizado', 'Fiscalizado')}{th('processos', 'Processo(s)')}{th('abertura', 'Abertura')}{th('ai', 'Data do A.I.')}{th('fase', 'Fase atual')}{th('pagou', 'Pagou?')}{th('parcelamento', 'Parcelamento')}{th('valor', 'Valor pago')}{th('ultimo', 'Último pagamento')}</tr></thead><tbody>
         {list.slice(cur * PAGE, cur * PAGE + PAGE).map((r) => <tr key={r.cnpj}><td>{(() => { const n = r.processes.find((x) => knownProcesses?.has(x)); return n ? <a href="#processos" className="inad-link" onClick={(e) => { e.preventDefault(); onOpenProcess?.(n) }}>{r.inspected}</a> : r.inspected })()}</td><td>{r.processes.map((n, i) => <span key={n}>{i ? ', ' : ''}{knownProcesses?.has(n) ? <a href="#processos" className="inad-link" onClick={(e) => { e.preventDefault(); onOpenProcess?.(n) }}>{n}</a> : <span title="Processo arquivado: não aparece na lista de Processos">{n}</span>}</span>)}</td><td>{dBR(r.opened)}</td><td>{dBR(r.aiDate) || '—'}</td><td>{r.phase}</td>
           <td>{r.paidCount ? <><strong style={{ color: '#0b7d4e' }}>Sim ({r.paidCount})</strong></> : 'Não'}</td><td style={{ fontSize: 12 }}>{r.parcelamento || '—'}</td><td>{r.paidCount ? <>{brl(r.paidValue)}{r.cardToReceive ? <><br /><small style={{ color: '#5c6b7a' }}>inclui {brl(r.cardToReceive)} a creditar no cartão</small></> : null}</> : '—'}</td><td>{isoBR(r.lastPayment) || '—'}</td></tr>)}</tbody></table></div>
       {pages > 1 && <p style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="secondary-button" disabled={cur === 0} onClick={() => setPage(cur - 1)}>Anterior</button>Página {cur + 1} de {pages}<button className="secondary-button" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>Próxima</button></p>}

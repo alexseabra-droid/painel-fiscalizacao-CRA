@@ -3,13 +3,16 @@ import { ActivesChart } from './OverviewHighlights'
 import { subscribeSummary, type MobileSummary as Summary, type SummaryState } from '../lib/summary'
 import '../mobile.css'
 import { META_RULES } from '../lib/config'
+import { DiarioTab } from './DiarioTab'
 
 const pct = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')}%`
 const when = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const num = (v: number) => v.toLocaleString('pt-BR')
 
 /** Visão resumida para celular (abra o link da página com #resumo no final). */
-export function MobileSummary({ onOpenFull }: { onOpenFull?: () => void }) {
+export function MobileSummary({ onOpenFull, owner = false }: { onOpenFull?: () => void; owner?: boolean }) {
+  // Aba Diário de bordo no resumo do celular, só para o dono (o diário fica no banco do dono; nunca vai dentro do resumo publicado).
+  const [aba, setAba] = useState<'resumo' | 'diario'>('resumo')
   const [state, setState] = useState<SummaryState>({ loading: true, summary: null, unavailable: false, stale: false })
   useEffect(() => subscribeSummary(setState), [])
   const s = state.summary
@@ -19,13 +22,16 @@ export function MobileSummary({ onOpenFull }: { onOpenFull?: () => void }) {
       <p className="ms-sub">{s ? `Atualizado em ${when(s.updatedAt)}` : 'Resumos da Visão geral'}</p></div>
       <span className="ms-sub" role="status" style={{ whiteSpace: 'nowrap' }}>{state.loading ? 'Conectando…' : state.stale ? '● Pode estar desatualizado' : '● Atualiza sozinho'}</span></div>
 
+    {owner && <div role="tablist" aria-label="Seções do celular" style={{ display: 'flex', gap: 8, margin: '4px 0 14px' }}>
+      {([['resumo', 'Resumo'], ['diario', 'Diário de bordo']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={aba === id} className="ms-btn" onClick={() => setAba(id)} style={{ flex: 1, opacity: aba === id ? 1 : .55, fontWeight: aba === id ? 800 : 500 }}>{label}</button>)}</div>}
+    {owner && aba === 'diario' ? <DiarioTab standalone /> : <>
     {!s && <div className="ms-msg" role="status">{state.loading ? 'Carregando o último resumo…' : state.unavailable
       ? 'Não consegui abrir o resumo. Ele é restrito ao criador do painel; confirme também que você está logado na sua conta Claude e com internet.'
       : 'Ainda não há resumo publicado. No computador, abra o Painel da Fiscalização CRA e processe as bases; o resumo chega aqui sozinho.'}</div>}
 
     {s && <SummaryView s={s} />}
-    {s && <p style={{ textAlign: 'center', marginTop: 22 }}><button className="ms-btn" onClick={() => { window.location.hash = 'diario' }}>Diário de bordo (digitar ou falar)</button></p>}
     {onOpenFull && <p style={{ textAlign: 'center', marginTop: 22 }}><button className="ms-btn" onClick={onOpenFull}>Abrir o sistema completo</button></p>}
+    </>}
   </div></div>
 }
 
