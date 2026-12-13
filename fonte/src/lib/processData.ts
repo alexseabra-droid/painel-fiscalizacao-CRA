@@ -557,10 +557,12 @@ export function buildDataset(rows: RawRow[], extras: Record<string, string[]> = 
       for (let k = from + 1; k < to; k += 1) { const a = events[k]; if (a.isAr && a.dataAndamento && isArRecebido(a.andamento)) return prazoFim(a.dataAndamento) }
       return addDays(ev.dataAndamento, PRAZO_ANTIGO_DIAS)
     }
-    const dueDate = lastPhaseEvent ? dueAfter(lastPhaseEvent) : addDays(stageDate, PRAZO_ANTIGO_DIAS)
+    const dueDate = lastPhaseEvent ? dueAfter(lastPhaseEvent) : addDays(stageDate, PRAZO_ANTIGO_DIAS) // data limite EXIBIDA / vencido (regra do AR)
+    // Fase, Ofício → Notificação de Débito e finalização seguem SEMPRE andamento + 13 dias: a regra do AR muda só o vencimento mostrado (pedido de 13/12/2026).
+    const classDue = addDays(stageDate, PRAZO_ANTIGO_DIAS)
     const todayOnly = dateOnly(today) as Date
     // Regra: processo em "Ofício Recurso ao CFA" cujo prazo (após o AR) venceu vira Notificação de Débito, na data do vencimento.
-    const autoDebt = AUTO_DEBT_AFTER_DEADLINE && rawPhase === 'Ofício Recurso ao CFA' && Boolean(dueDate && dueDate < todayOnly)
+    const autoDebt = AUTO_DEBT_AFTER_DEADLINE && rawPhase === 'Ofício Recurso ao CFA' && Boolean(classDue && classDue < todayOnly)
     const currentPhase: Phase = autoDebt ? 'Notificação de Débito' : rawPhase
     const fiscal = sorted.find((row) => row.nomeFiscal && row.nomeFiscal !== 'Não informado')?.nomeFiscal || first.nomeFiscal || 'Não informado'
     const closed = currentPhase === 'Arquivado' || currentPhase === 'Notificação de Débito' || currentPhase === 'Em Grau de Recurso no CFA + Ofício Remessa'
@@ -574,7 +576,7 @@ export function buildDataset(rows: RawRow[], extras: Record<string, string[]> = 
       if (event.phase !== 'Enviado CI ao Financeiro') push(histT, event.dataAndamento, isFinal, event.phase)
       // "Ofício Recurso ao CFA" sem nova etapa dentro do prazo: vira Notificação de Débito na data do vencimento.
       if (AUTO_DEBT_AFTER_DEADLINE && event.phase === 'Ofício Recurso ao CFA') {
-        const nextEvent = nonAr[i + 1], due = dueAfter(event, nextEvent), next = nextEvent?.dataAndamento || null
+        const nextEvent = nonAr[i + 1], due = addDays(event.dataAndamento, PRAZO_ANTIGO_DIAS), next = nextEvent?.dataAndamento || null
         // Se o andamento seguinte já é a Notificação de Débito, vale a data real dela. Senão, o Ofício vira Notificação na data do vencimento.
         if (due && nextEvent?.phase !== 'Notificação de Débito' && (next ? due < next : due < todayOnly)) {
           push(finalHistory, due, true, 'Notificação de Débito'); push(histT, due, true, 'Notificação de Débito')
@@ -583,7 +585,7 @@ export function buildDataset(rows: RawRow[], extras: Record<string, string[]> = 
     })
     const lastT = histT[histT.length - 1]
     const finalDate: Date | null = closed ? (lastT?.final ? lastT.date : stageDate) : null
-    const oficioDue = rawPhase === 'Ofício Recurso ao CFA' && !autoDebt ? dueDate : null
+    const oficioDue = rawPhase === 'Ofício Recurso ao CFA' && !autoDebt ? classDue : null
     // Processo hoje fora de fase final, aberto até 30/09, que já teve fase final e voltou: os andamentos posteriores valem e ele conta para a meta,
     // EXCETO se já teve Notificação de Débito: esse é considerado finalizado (regra do coordenador, 07/12/2026). Em Ofício Recurso ao CFA sempre conta (regra anterior).
     if (oficioDue || (!closed && !finalHistory.some((t) => t.final && t.phase === 'Notificação de Débito'))) { for (let i = finalHistory.length - 1; i >= 0; i -= 1) if (finalHistory[i].final) finalHistory.splice(i, 1) }

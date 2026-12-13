@@ -46,10 +46,16 @@ describe.skipIf(!USAR_PRAZO_AR)('prazo no processamento (regra do AR; desligada)
   })
 })
 
-describe('regra anterior (vigente): andamento + 13 dias, mesmo com AR recebido', () => {
-  it('não usa o AR', () => {
-    const rows = [row('00004/2026', 'FISC - TERMO DE ABERTURA', d(2026, 11, 20), 0), row('00004/2026', 'FISC - INTIMAÇÃO', d(2026, 12, 1), 1), row('00004/2026', 'FISC - AR RECEBIDO', d(2026, 12, 4), 2)]
-    const r = buildDataset(rows, {}, d(2026, 12, 20))
-    expect(iso(r.allProcesses[0].dueDate as Date)).toBe(USAR_PRAZO_AR ? '2026-12-16' : '2026-12-14')
+describe('a regra do AR muda só o vencimento exibido, não a fase', () => {
+  it('Ofício Recurso com AR recebido: vira Notificação de Débito 13 dias após o andamento, como antes; o vencimento exibido segue o AR', () => {
+    const rows = [row('00005/2026', 'FISC - TERMO DE ABERTURA', d(2026, 11, 10), 0), row('00005/2026', 'FISC - OFÍCIO RECURSO AO CFA', d(2026, 11, 20), 1), row('00005/2026', 'FISC - AR RECEBIDO', d(2026, 12, 4), 2)]
+    const r = buildDataset(rows, {}, d(2026, 12, 10)) // 13 dias após 20/11 = 03/12 (vencido); pelo AR o vencimento exibido seria 16/12
+    const p = r.allProcesses[0]
+    expect(p.currentPhase).toBe('Notificação de Débito')
+    expect(iso(p.dueDate as Date)).toBe('2026-12-16')
+  })
+  it('Ofício Recurso ainda dentro dos 13 dias continua em Ofício', () => {
+    const rows = [row('00006/2026', 'FISC - TERMO DE ABERTURA', d(2026, 11, 10), 0), row('00006/2026', 'FISC - OFÍCIO RECURSO AO CFA', d(2026, 12, 1), 1)]
+    expect(buildDataset(rows, {}, d(2026, 12, 10)).allProcesses[0].currentPhase).toBe('Ofício Recurso ao CFA')
   })
 })
