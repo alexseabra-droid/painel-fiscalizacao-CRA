@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoBase, DEMO_FISCAIS, isDemo, setDemo } from '../demo'
+import { demoBase, demoMailto, DEMO_FISCAIS, isDemo, setDemo } from '../demo'
 import { buildDataset } from '../processData'
 import { computeSectorGoals } from '../sectorGoals'
 import { fiscalGoalMatrix } from '../fiscalSectorGoals'
@@ -28,5 +28,16 @@ describe('modo demonstração (pedido de 11/12/2026)', () => {
       expect(saveCobranca([])).toBe(false)
       expect(await publishSummary({} as never)).toContain('demonstração')
     } finally { setDemo(false) }
+  })
+})
+
+describe('e-mail da demonstração', () => {
+  it('monta mailto só com o endereço do painel, sem dado real', () => {
+    const m = demoMailto('https://exemplo.github.io/painel/', 'CRA-XX')
+    expect(m.startsWith('mailto:?subject=')).toBe(true)
+    const body = decodeURIComponent(m.split('&body=')[1])
+    expect(body).toContain('https://exemplo.github.io/painel/')
+    expect(body).toContain('dados fictícios')
+    expect(decodeURIComponent(m.split('subject=')[1].split('&')[0])).toContain('CRA-XX')
   })
 })

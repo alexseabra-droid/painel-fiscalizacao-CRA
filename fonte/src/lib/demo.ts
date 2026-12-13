@@ -72,3 +72,10 @@ export function demoBase(today = new Date()): { rows: RawRow[]; extras: Record<s
   }
   return { rows, extras }
 }
+
+/** Mensagem de e-mail para compartilhar a demonstração (sem nenhum dado real; só o endereço do painel). */
+export function demoMailto(site: string, sigla: string): string {
+  const subject = `Demonstração do Painel da Fiscalização ${sigla}`
+  const body = `Olá,\n\nGostaria de apresentar o Painel da Fiscalização ${sigla}: visão geral dos processos, metas dos fiscais, motivos, panorama dos processos e relatórios, tudo em um só lugar.\n\nA demonstração usa dados fictícios (fiscais, empresas e números inventados), sem nenhuma informação real.\n\nEndereço do painel: ${site}\n\nO acesso é por convite. Se quiser ver ao vivo, é só me avisar e agendamos uma apresentação.\n\nAtenciosamente.`
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
