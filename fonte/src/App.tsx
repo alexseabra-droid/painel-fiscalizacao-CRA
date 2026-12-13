@@ -189,7 +189,7 @@ function App() {
     await runProcess(parsed, files, true)
   }
 
-  // Ao abrir ou atualizar a página, restaura as bases salvas e já mostra os resultados (sem publicar o resumo de novo).
+  // Ao abrir ou atualizar a página, restaura as bases salvas, mostra os resultados e (só para o dono) atualiza o resumo do celular.
   useEffect(() => {
     let cancelled = false
     void (async () => {
@@ -202,7 +202,7 @@ function App() {
         if (!cached && outcome.files.length) void saveParsedCache(saved.files, outcome)
         if (cancelled || !outcome.files.length) return
         setFiles(outcome.files); setParsed(outcome.parsed); setParseErrors(outcome.errors)
-        await runProcess(outcome.parsed, outcome.files, false)
+        await runProcess(outcome.parsed, outcome.files, true) // ao abrir, o dono também atualiza o resumo do celular (pedido de 13/12/2026: estava parado no último processamento manual)
         setRestoredNote(`Bases restauradas deste navegador (${outcome.files.map((f) => f.name).join(', ')}), salvas em ${new Date(saved.savedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`)
       } finally { if (!cancelled) setRestoring(false) }
     })()

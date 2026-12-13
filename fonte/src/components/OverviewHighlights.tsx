@@ -15,12 +15,13 @@ const TONE = { good: { fontSize: 13, color: '#0b7d4e', fontWeight: 700 }, bad: {
 /** Barras empilhadas IA × sem IA; a última (resultado de hoje) em destaque, as demais esmaecidas (pedido de 12/12/2026). */
 export function ActivesChart({ bars }: { bars: NonNullable<OverviewCard['chart']> }) {
   const max = Math.max(1, ...bars.map((b) => b.total))
+  const hasStrong = bars.some((b) => b.strong)
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 5, margin: '4px 0 8px' }}>
-    {bars.map((b) => <div key={b.label} style={{ opacity: b.strong ? 1 : .5 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: b.strong ? 14 : 12, fontWeight: b.strong ? 800 : 500, color: '#13315c' }}><span>{b.label}</span><span>{n(b.total)}</span></div>
+    <div style={{ fontSize: 12, display: 'flex', gap: 14 }}><span style={{ color: '#9a6f1f', fontWeight: 700 }}>■ Criados pela IA</span><span style={{ color: '#12776c', fontWeight: 700 }}>■ Sem IA</span></div>
+    {bars.map((b) => <div key={b.label} style={{ opacity: hasStrong && !b.strong ? .5 : 1 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: b.strong ? 14 : 12, fontWeight: b.strong ? 800 : 500, color: '#13315c' }}><span>{b.label}</span><span>{n(b.total)} <span style={{ fontWeight: 400, opacity: .75 }}>(IA {n(b.ia)} • sem IA {n(b.semIa)})</span></span></div>
       <div style={{ display: 'flex', height: b.strong ? 26 : 14, width: `${Math.max(2, (b.total / max) * 100)}%`, borderRadius: 4, overflow: 'hidden', background: '#e6ecf3', outline: b.strong ? '2px solid #13315c' : undefined }} title={`${n(b.ia)} IA • ${n(b.semIa)} sem IA`}>
         <div style={{ width: `${b.total ? (b.ia / b.total) * 100 : 0}%`, background: '#c8963e' }} /><div style={{ flex: 1, background: '#1b998b' }} /></div>
-      {b.strong && <div style={{ fontSize: 12, marginTop: 2 }}><span style={{ color: '#9a6f1f', fontWeight: 700 }}>■ IA {n(b.ia)}</span> &nbsp; <span style={{ color: '#12776c', fontWeight: 700 }}>■ Sem IA {n(b.semIa)}</span></div>}
     </div>)}
   </div>
 }
