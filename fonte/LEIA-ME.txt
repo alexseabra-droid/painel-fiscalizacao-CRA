@@ -1,0 +1,3 @@
+Pacote criado em 01/12/2026
+Conteúdo: código-fonte versionado, documentação de transferência e duas bases de referência anexadas.
+Não inclui node_modules, dist, credenciais ou tokens.

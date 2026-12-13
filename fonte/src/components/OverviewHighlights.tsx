@@ -1,0 +1,87 @@
+import { useEffect, useMemo, useState } from 'react'
+import { loadCobranca } from '../lib/cobranca'
+import { computeOndeEsta } from '../lib/ondeEsta'
+import { computeOverview, type OverviewCard } from '../lib/overview'
+import { loadReceipts, type SavedReceipts } from '../lib/recebimentos'
+import { loadRegistros, type SavedRegistros } from '../lib/registroPJ'
+import type { ProcessingResult, RawRow } from '../lib/processData'
+import type { TabId } from './Sidebar'
+
+const n = (v: number) => v.toLocaleString('pt-BR')
+const card: React.CSSProperties = { flex: '1 1 300px', padding: '14px 16px', border: '1px solid #cfd8e6', borderRadius: 12, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
+const big: React.CSSProperties = { fontSize: 26, fontWeight: 800, color: '#13315c', lineHeight: 1.1 }
+const TONE = { good: { fontSize: 13, color: '#0b7d4e', fontWeight: 700 }, bad: { fontSize: 13, color: '#b42318', fontWeight: 700 }, muted: { fontSize: 13, opacity: .8 }, money: { fontSize: 22, fontWeight: 800, color: '#0b7d4e', lineHeight: 1.2 } } as const
+
+/** Barras empilhadas IA × sem IA; a última (resultado de hoje) em destaque, as demais esmaecidas (pedido de 12/12/2026). */
+export function ActivesChart({ bars }: { bars: NonNullable<OverviewCard['chart']> }) {
+  const max = Math.max(1, ...bars.map((b) => b.total))
+  return <div style={{ display: 'flex', flexDirection: 'column', gap: 5, margin: '4px 0 8px' }}>
+    {bars.map((b) => <div key={b.label} style={{ opacity: b.strong ? 1 : .5 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: b.strong ? 14 : 12, fontWeight: b.strong ? 800 : 500, color: '#13315c' }}><span>{b.label}</span><span>{n(b.total)}</span></div>
+      <div style={{ display: 'flex', height: b.strong ? 26 : 14, width: `${Math.max(2, (b.total / max) * 100)}%`, borderRadius: 4, overflow: 'hidden', background: '#e6ecf3', outline: b.strong ? '2px solid #13315c' : undefined }} title={`${n(b.ia)} IA • ${n(b.semIa)} sem IA`}>
+        <div style={{ width: `${b.total ? (b.ia / b.total) * 100 : 0}%`, background: '#c8963e' }} /><div style={{ flex: 1, background: '#1b998b' }} /></div>
+      {b.strong && <div style={{ fontSize: 12, marginTop: 2 }}><span style={{ color: '#9a6f1f', fontWeight: 700 }}>■ IA {n(b.ia)}</span> &nbsp; <span style={{ color: '#12776c', fontWeight: 700 }}>■ Sem IA {n(b.semIa)}</span></div>}
+    </div>)}
+  </div>
+}
+
+/** Um card de "Principais resultados" (Visão geral e celular usam o mesmo desenho). */
+export function HighlightCard({ c, action }: { c: OverviewCard; action?: React.ReactNode }) {
+  return <div style={card}><small style={{ opacity: .7 }}>{c.kicker}</small><span style={big}>{c.value}</span>
+    {c.goals && <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none', fontSize: 13, lineHeight: 1.5 }}>{c.goals.map((g) => <li key={g.id} style={{ display: 'flex', gap: 8 }}><span style={{ color: g.reached ? '#0b7d4e' : '#b42318', fontWeight: 700, minWidth: 54, textAlign: 'right' }}>{g.pctText}</span><span title={g.title}>{g.id}. {g.label} <span style={{ opacity: .6 }}>({n(g.done)} de {n(g.planned)})</span></span></li>)}</ul>}
+    {c.chart && <ActivesChart bars={c.chart} />}
+    {c.table && <table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%' }}><tbody>{c.table.map((r, i) => <tr key={i} style={i === 0 ? { color: '#5c6b7a', fontSize: 12 } : undefined}>{r.map((x, j) => <td key={j} style={{ padding: '3px 6px', borderBottom: '1px solid #e6ecf3', textAlign: j ? 'right' : 'left', fontWeight: c.key === 'inicio' ? (/^= |^Ativos em/.test(r[0]) ? 700 : undefined) : i && j === 1 && x !== 'não informado' ? 700 : undefined, color: x.startsWith('+') ? '#0b7d4e' : x.startsWith('-') ? '#b42318' : undefined }}>{x}</td>)}</tr>)}</tbody></table>}
+    {c.lines.map((l, i) => <span key={i} style={l.tone ? TONE[l.tone] : { fontSize: l.strong ? 13 : 14 }}>{l.strong && <strong>{l.strong} </strong>}{l.text}</span>)}
+    {action}</div>
+}
+
+/** Visão geral (pedido de 10/12/2026): resumo das metas do setor, metas dos fiscais, multas pagas, Inadimplência PJ e Registro PJ, com link para cada aba.
+ *  Contas em `computeOverview` (lib/overview.ts), as mesmas das abas e do resumo do celular; só mostra o que existe nas bases carregadas e nas abas que a pessoa pode abrir. */
+export function OverviewHighlights({ result, rows, extras, reloadKey, canSee, onTab, onPlace }: { result: ProcessingResult; rows: RawRow[]; extras: Record<string, string[]>; reloadKey: number; canSee: (t: TabId) => boolean; onTab: (t: TabId) => void; onPlace?: (place: string) => void }) {
+  const [receipts, setReceipts] = useState<SavedReceipts | null>(null)
+  const [registros, setRegistros] = useState<SavedRegistros | null>(null)
+  useEffect(() => { void loadReceipts().then(setReceipts); void loadRegistros().then(setRegistros) }, [reloadKey])
+  const allowed = (['processos', 'setor', 'fiscais', 'pagas', 'inad', 'registro'] as TabId[]).filter(canSee).join(',')
+  const o = useMemo(() => computeOverview(result, rows, extras, receipts?.payments || [], registros?.registros || null, loadCobranca(), (t) => allowed.split(',').includes(t)), [result, rows, extras, receipts, registros, allowed, reloadKey])
+  // Jurídico e CFA (pedido de 12/12/2026): só nesta tela, como na aba Outras informações (andamentos do SisDoc podem estar incompletos);
+  // fica fora de computeOverview, então não vai para o celular, relatórios nem apresentações.
+  const showFora = canSee('outras')
+  const asOf = result.generatedAt || new Date()
+  const fora = useMemo(() => (showFora ? computeOndeEsta(rows, asOf) : []), [showFora, rows, asOf])
+  const foraCards: OverviewCard[] = fora.map((l) => ({ key: l.local, tab: 'outras', tabLabel: 'Outras informações', kicker: `PROCESSOS NO ${l.local === 'juridico' ? 'JURÍDICO' : 'CFA'} (SISDOC)`, value: `${n(l.total)} processos`,
+    lines: [
+      ...(l.total ? [{ text: `${l.medianDays !== null ? `Tempo típico lá: ${n(l.medianDays)} dias (mediana)` : ''}${l.oldest ? `${l.medianDays !== null ? ' • ' : ''}mais antigo desde ${l.oldest.toLocaleDateString('pt-BR')}` : ''}` }] : []),
+      ...(l.byFiscal.length ? [{ tone: 'muted' as const, text: l.byFiscal.map((f) => `${f.fiscal.split(' ')[0]} ${n(f.total)}`).join(' • ') }] : []),
+      ...(l.over180 ? [{ tone: 'bad' as const, text: `${n(l.over180)} há mais de 180 dias` }] : []),
+      { tone: 'muted' as const, text: 'Pelos andamentos do SisDoc, que podem estar incompletos. Só para acompanhamento interno.' }] }))
+  const cards = o.cards.filter((c) => !c.detail).map((c) => c.key !== 'procResumo' || !foraCards.length ? c : { ...c, lines: [...c.lines, { text: foraCards.map((f) => `${f.key === 'juridico' ? 'No Jurídico' : 'No CFA'}: ${f.value.split(' ')[0]}`).join(' • ') }, { tone: 'muted' as const, text: 'Detalhes na aba Panorama dos processos.' }] })
+  if (!cards.length) return null
+  const missing = [!receipts && 'Recebimentos do SISCAF (multas pagas e Inadimplência PJ)', !registros && canSee('registro') && 'relação de PJ registradas (Registro PJ)'].filter(Boolean)
+  return <div className="fiscal-dashboard">
+    <div className="section-heading compact"><div><p className="eyebrow">RESUMO</p><h3>Principais resultados de {o.year}</h3>
+      <p>Os mesmos números das abas. Clique para abrir a aba com os detalhes.{missing.length ? ` Para ver também: carregue na aba Bases ${missing.join(' e ')}.` : ''}</p></div></div>
+    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{cards.map((c) => <HighlightCard key={c.key} c={c} action={canSee(c.tab) ? <button type="button" className="ghost-button" style={{ alignSelf: 'flex-start', marginTop: 'auto' }} onClick={() => onTab(c.tab)}>{c.tabLabel} →</button> : null} />)}</div>
+  </div>
+}
+
+/** Seção "Panorama dos processos" (aba Processos): todo o detalhe de processos junto; a Visão geral fica só com o resumo (pedido de 13/12/2026). Só na tela. */
+export function ProcessosPanorama({ result, rows, extras, canSeeOutras, onPlace, onTab }: { result: ProcessingResult; rows: RawRow[]; extras: Record<string, string[]>; canSeeOutras: boolean; onPlace?: (place: string) => void; onTab?: (t: TabId) => void }) {
+  const o = useMemo(() => computeOverview(result, rows, extras, [], null, [], (t) => t === 'processos'), [result, rows, extras])
+  const asOf = result.generatedAt || new Date()
+  const fora = useMemo(() => (canSeeOutras ? computeOndeEsta(rows, asOf) : []), [canSeeOutras, rows, asOf])
+  const foraCards: OverviewCard[] = fora.map((l) => ({ key: l.local, tab: 'outras', tabLabel: 'Outras informações', kicker: `PROCESSOS NO ${l.local === 'juridico' ? 'JURÍDICO' : 'CFA'} (SISDOC)`, value: `${n(l.total)} processos`,
+    lines: [
+      ...(l.total ? [{ text: `${l.medianDays !== null ? `Tempo típico lá: ${n(l.medianDays)} dias (mediana)` : ''}${l.oldest ? `${l.medianDays !== null ? ' • ' : ''}mais antigo desde ${l.oldest.toLocaleDateString('pt-BR')}` : ''}` }] : []),
+      ...(l.byFiscal.length ? [{ tone: 'muted' as const, text: l.byFiscal.map((f) => `${f.fiscal.split(' ')[0]} ${n(f.total)}`).join(' • ') }] : []),
+      ...(l.over180 ? [{ tone: 'bad' as const, text: `${n(l.over180)} há mais de 180 dias` }] : []),
+      { tone: 'muted' as const, text: 'Pelos andamentos do SisDoc, que podem estar incompletos. Só para acompanhamento interno.' }] }))
+  const detail = o.cards.filter((c) => c.detail)
+  if (!detail.length && !foraCards.length) return null
+  return <div className="fiscal-dashboard" style={{ marginBottom: 16 }}>
+    <div className="section-heading compact"><div><p className="eyebrow">PANORAMA DOS PROCESSOS</p><h3>Ativos, origem em 01/01 e aberturas por mês</h3>
+      <p>Todas as informações de processos juntas. A Visão geral mostra só o resumo; a lista com filtros está na aba Processos.</p></div></div>
+    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{[...detail, ...foraCards].map((c) => <HighlightCard key={c.key} c={c} action={foraCards.includes(c) ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+      {onPlace && <button type="button" className="ghost-button" onClick={() => onPlace(c.key === 'juridico' ? 'No Jurídico' : 'No CFA')}>Ver a lista →</button>}
+      {onTab && <button type="button" className="ghost-button" onClick={() => onTab('outras')}>Outras informações →</button>}</div> : undefined} />)}</div>
+  </div>
+}
