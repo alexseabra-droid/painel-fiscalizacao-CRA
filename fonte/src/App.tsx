@@ -1,6 +1,5 @@
 import { AccessState, canDownload, canView, initialAccess, landingTab, resolveAccess, tabAllowed as tabAllowedBy } from './lib/acesso'
-import { DEMO_HIDDEN, demoBase, demoMailto, isDemo, loadDemoEmail, saveDemoEmail, setDemo, validEmail } from './lib/demo'
-import { REGIONAL } from './lib/config'
+import { DEMO_HIDDEN, demoBase, isDemo, setDemo } from './lib/demo'
 import { AccessPanel } from './components/AccessPanel'
 import { AccessDenied } from './components/AccessDenied'
 import { clearBases, loadBases, loadParsedCache, saveBases, saveParsedCache } from './lib/savedBases'
@@ -70,32 +69,35 @@ function App() {
   // Lista de autorizados (acesso.ts): o criador cadastra quem usa o painel; completo baixa relatórios, consulta só vê.
   // Cada pessoa usa as próprias planilhas, no próprio navegador.
   const accessPromise = useMemo(() => resolveAccess(), [])
-  const [access, setAccess] = useState<AccessState>(initialAccess)
+  const [accessReal, setAccess] = useState<AccessState>(initialAccess)
   useEffect(() => { void accessPromise.then(setAccess) }, [accessPromise])
+  // Link da demonstração (#demo): qualquer pessoa vê só os dados FICTÍCIOS, sem convite e sem recursos do dono (pedido de 13/12/2026).
+  const [demoLink] = useState(() => typeof window !== 'undefined' && window.location.hash === '#demo')
+  const demoGuest = demoLink && accessReal.status !== 'owner' && accessReal.status !== 'local'
+  const access: AccessState = demoGuest ? { status: 'granted', level: 'completo' } : accessReal
   const allowReports = canDownload(access)
   const isAdmin = access.status === 'owner' || access.status === 'local'
   // Modo demonstração (só o dono; pedido de 11/12/2026): base fictícia, sem as abas que leem relatórios reais guardados.
   const [demo, setDemoState] = useState(false)
   const tabAllowed = (a: AccessState, t: string) => tabAllowedBy(a, t) && !(demo && DEMO_HIDDEN.includes(t))
   async function startDemo() {
-    if (!isAdmin) return
+    if (!isAdmin && !demoGuest) return
     setDemo(true); setDemoState(true)
     const d = demoBase(new Date()), source = { rows: d.rows, extras: d.extras, previews: [] }
     setFiles([]); setParsed(source); setParseErrors([]); setRestoredNote('')
     await runProcess(source, [], false)
     setTab('geral')
   }
+  useEffect(() => { if (demoLink && !demo && access.status !== 'loading' && (isAdmin || demoGuest)) void startDemo() }, [demoLink, access.status])
   /** Sair: recarrega a página, que restaura as bases reais guardadas neste navegador. */
-  const [demoSite, setDemoSite] = useState('')
-  useEffect(() => { if (demo) void import('./lib/acesso').then((m) => m.loadGithubUrl()).then((u) => setDemoSite(u || window.location.href.split('#')[0])).catch(() => setDemoSite(window.location.href.split('#')[0])) }, [demo])
-  const [demoTo, setDemoTo] = useState('')
-  useEffect(() => { if (demo) void loadDemoEmail().then(setDemoTo) }, [demo])
-  const changeDemoTo = async () => {
-    const v = window.prompt('E-mail do destinatário da demonstração (deixe vazio para escolher na hora):', demoTo); if (v === null) return
-    if (v.trim() && !validEmail(v)) { window.alert('E-mail inválido.'); return }
-    if (await saveDemoEmail(v)) setDemoTo(v.trim()); else window.alert('Não foi possível salvar o destinatário.')
+  const [linkNote, setLinkNote] = useState('')
+  /** Link da demonstração: endereço do GitHub (salvo em Acessos) ou o endereço atual, com #demo no final. */
+  async function copyDemoLink() {
+    let base = ''
+    try { base = await (await import('./lib/acesso')).loadGithubUrl() } catch { /* sem banco */ }
+    const link = (base || window.location.href.split('#')[0]).replace(/#.*$/, '') + '#demo'
+    try { await navigator.clipboard.writeText(link); setLinkNote('Link copiado: ' + link + (base ? '' : ' (sem endereço do GitHub salvo em Acessos: este link só abre para quem tem acesso a esta página)')) } catch { window.prompt('Copie o link da demonstração:', link) }
   }
-  const demoEmail = demo ? demoMailto(demoSite || window.location.href.split('#')[0], REGIONAL.sigla, demoTo) : ''
   const exitDemo = () => { setDemo(false); window.location.reload() }
   // Nível "Só consulta" sem Visão geral e Metas do setor (pedido de 11/12/2026): aba fora do nível volta para a inicial permitida.
   useEffect(() => { if (access.status !== 'loading' && !tabAllowed(access, tab)) setTab(landingTab(access)) }, [access, tab])
@@ -108,7 +110,7 @@ function App() {
   const [basesMessage, setBasesMessage] = useState('')
   const [receiptsKey, setReceiptsKey] = useState(0)
   // Encaminhado para cobrança: traz a lista guardada no banco do painel (só do dono) e atualiza as telas.
-  useEffect(() => { void import('./lib/cobranca').then((m) => m.syncCobranca()).then((changed) => { if (changed) setReceiptsKey((k) => k + 1) }) }, [])
+  useEffect(() => { if (demoLink) return; void import('./lib/cobranca').then((m) => m.syncCobranca()).then((changed) => { if (changed) setReceiptsKey((k) => k + 1) }) }, [])
   const [registrosKey, setRegistrosKey] = useState(0)
   const [restoredNote, setRestoredNote] = useState('')
   const [generatedFiles, setGeneratedFiles] = useState<GeneratedFile[]>([])
@@ -206,6 +208,7 @@ function App() {
   // Ao abrir ou atualizar a página, restaura as bases salvas, mostra os resultados e (só para o dono) atualiza o resumo do celular.
   useEffect(() => {
     let cancelled = false
+    if (demoLink) return
     void (async () => {
       const saved = await loadBases()
       if (cancelled || !saved.files.length) return
@@ -269,7 +272,7 @@ function App() {
 
     <main className="main-content">
       <header className="topbar"><div><p className="eyebrow">{result ? 'PAINEL DA FISCALIZAÇÃO / ' + (TABS.find((t) => t.id === tab)?.hint || '').toUpperCase() : 'CENTRAL OPERACIONAL'}</p><h1>{result ? TABS.find((t) => t.id === tab)?.label : 'Do upload ao relatório.'}</h1></div><div className="topbar-side"><button type="button" className="share-button" onClick={() => setSharing(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M14 6l6 6-6 6M4 5v14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>Compartilhar</button>{access.status === 'owner' && <button type="button" className="share-button" onClick={() => setAccessOpen(true)} title="Quem pode usar o painel">Acessos</button>}{isAdmin && (demo ? <button type="button" className="share-button" onClick={exitDemo} title="Volta para as suas bases">Sair da demonstração</button> : <button type="button" className="share-button" onClick={() => void startDemo()} title="Mostrar as telas com dados fictícios, sem carregar bases">Demonstração</button>)}{access.status === 'granted' && access.level === 'consulta' && <span className="access-badge" title="Você pode ver os painéis, sem baixar relatórios">Só consulta</span>}<div className="today"><span>DATA-BASE</span><strong>{todayLabel}</strong></div></div></header>
-      {demo && <div role="status" style={{ margin: '0 0 14px', padding: '10px 14px', borderRadius: 10, background: '#fff4d6', border: '1px solid #e2b93b', fontSize: 14 }}><strong>MODO DEMONSTRAÇÃO — dados fictícios.</strong> Fiscais, empresas, CNPJ e números são inventados; nada é gravado e as abas de relatórios do SISCAF ficam ocultas. <a className="ghost-button" href={demoEmail} title="Abre o seu e-mail com a mensagem pronta (sem dados reais)">Compartilhar por e-mail</a> <button type="button" className="ghost-button" onClick={() => void changeDemoTo()} title={demoTo ? 'Destinatário atual: ' + demoTo : 'Sem destinatário fixo'}>Alterar destinatário</button> <button type="button" className="ghost-button" onClick={exitDemo}>Sair da demonstração</button></div>}
+      {demo && <div role="status" style={{ margin: '0 0 14px', padding: '10px 14px', borderRadius: 10, background: '#fff4d6', border: '1px solid #e2b93b', fontSize: 14 }}><strong>MODO DEMONSTRAÇÃO — dados fictícios.</strong> Fiscais, empresas, CNPJ e números são inventados; nada é gravado e as abas de relatórios do SISCAF ficam ocultas. {isAdmin && <><button type="button" className="ghost-button" onClick={() => void copyDemoLink()} title="Copia o link para enviar a quem você quiser: abre só os dados fictícios">Copiar link da demonstração</button> <button type="button" className="ghost-button" onClick={exitDemo}>Sair da demonstração</button></>}{linkNote && <div style={{ marginTop: 6, fontSize: 13 }}>{linkNote}</div>}</div>}
       {sharing && <SharePanel onClose={() => setSharing(false)} />}
       {accessOpen && <AccessPanel onClose={() => setAccessOpen(false)} />}
       {regionalOpen && canDownload(access) && <RegionalPanel onClose={() => setRegionalOpen(false)} />}

@@ -11,3 +11,6 @@ describe('qual tela abrir', () => {
     expect(wantsSummary('#completo', true)).toBe(false)
   })
 })
+
+import { wantsSummary as wsDemo } from '../route'
+it('#demo abre o sistema completo, mesmo no celular', () => { expect(wsDemo('#demo', true)).toBe(false) })

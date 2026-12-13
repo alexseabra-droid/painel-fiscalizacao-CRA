@@ -5,7 +5,7 @@ export const NARROW_QUERY = '(max-width: 700px)'
 export const wantsDiary = (hash: string) => hash === '#diario'
 
 export function wantsSummary(hash: string, narrow: boolean): boolean {
-  if (hash === '#diario') return false
+  if (hash === '#diario' || hash === '#demo') return false
   if (hash === '#resumo') return true
   if (hash === '#completo' || hash.startsWith('#codigo=')) return false
   return narrow
