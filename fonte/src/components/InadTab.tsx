@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { computeInad, isInadType, summarizeInad, clearReceipts, loadReceipts, addReceiptFiles, receiptSources, type SavedReceipts, type InadRecord } from '../lib/recebimentos'
+import { paidInstallments } from '../lib/multasPagas'
 import { saveFile } from '../lib/saveFile'
 import type { RawRow } from '../lib/processData'
 import { META_YEAR } from '../lib/config'
@@ -51,6 +52,11 @@ export function InadTab({ rows, extras, allowExport, onOpenProcess, knownProcess
   const th = (key: SortKey, label: string) => <th key={key} onClick={() => sortBy(key)} aria-sort={sort?.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} title="Clique para ordenar" style={{ cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}>{label}{sort?.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ' ↕'}</th>
   const pages = Math.max(1, Math.ceil(list.length / PAGE)), cur = Math.min(page, pages - 1)
   const t = data.totals
+  const instPays = useMemo(() => data.records.flatMap((r) => r.payments), [data])
+  const instYears = useMemo(() => [...new Set(instPays.map((p) => Number(p.date.slice(0, 4))))].sort(), [instPays])
+  const inst = useMemo(() => paidInstallments(instPays, instYears, () => true), [instPays, instYears])
+  const instLabel = instYears.length > 1 ? `${instYears[0]}–${instYears[instYears.length - 1]}` : String(instYears[0] ?? META_YEAR)
+  const instOk = inst.total.parcels === t.payments && Math.abs(inst.total.value - t.value) < 0.01
 
   async function onFile(list: FileList | null) {
     if (!list?.length) return
@@ -100,6 +106,13 @@ export function InadTab({ rows, extras, allowExport, onOpenProcess, knownProcess
         <div className="metric-card"><span>Pagaram</span><strong>{t.paid.toLocaleString('pt-BR')}</strong></div>
         <div className="metric-card"><span>% que pagou</span><strong>{t.inspected ? (t.paid / t.inspected * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0'}%</strong></div>
         <div className="metric-card"><span>Valor pago</span><strong style={{ fontSize: 26 }}>{brl(t.value)}</strong></div></div>
+      {inst.total.plans > 0 && <>
+        <h4>Parcelamentos ({instLabel})</h4>
+        <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>Forma de pagamento</th><th>Pagadores (CNPJ)</th><th>Débitos</th><th>Parcelas recebidas</th><th>Valor recebido</th><th>A creditar no cartão</th></tr></thead><tbody>
+          {[...inst.rows, inst.total].map((r) => <tr key={r.label} style={r.label === 'Total' ? { fontWeight: 700, background: '#eef3f8' } : undefined}><td><strong>{r.label}</strong></td><td className="dashboard-number">{r.payers.toLocaleString('pt-BR')}</td><td className="dashboard-number">{r.plans.toLocaleString('pt-BR')}</td><td className="dashboard-number">{r.parcels.toLocaleString('pt-BR')}</td><td className="dashboard-number">{brl(r.value)}</td><td className="dashboard-number">{r.cardToReceive ? brl(r.cardToReceive) : '—'}</td></tr>)}
+        </tbody></table></div>
+        <p style={{ fontSize: 13, fontWeight: 700, color: instOk ? '#0b7d4e' : '#b42318' }}>{instOk ? `✓ Conferido: Parcelamentos (${instLabel}) = Pagamentos (${instLabel}): ${t.payments.toLocaleString('pt-BR')} pagamentos e ${brl(t.value)}.` : `Atenção: Parcelamentos (${inst.total.parcels.toLocaleString('pt-BR')} parcelas, ${brl(inst.total.value)}) diferem dos Pagamentos (${t.payments.toLocaleString('pt-BR')}, ${brl(t.value)}).`}</p>
+        <p style={{ fontSize: 13 }}>Boleto: conta só as parcelas já recebidas. Cartão de crédito parcelado: considerado pago; as parcelas ainda não creditadas entram em "A creditar no cartão" pela média do parcelamento. Só pagamentos de anuidade de PJ feitos na data de abertura do processo ou depois.</p></>}
       <h4>Fiscalizados ({list.length.toLocaleString('pt-BR')})</h4>
       <div className="data-table-wrap"><table><thead><tr>{th('fiscalizado', 'Fiscalizado')}{th('processos', 'Processo(s)')}{th('abertura', 'Abertura')}{th('ai', 'Data do A.I.')}{th('fase', 'Fase atual')}{th('pagou', 'Pagou?')}{th('parcelamento', 'Parcelamento')}{th('valor', 'Valor pago')}{th('ultimo', 'Último pagamento')}</tr></thead><tbody>
         {list.slice(cur * PAGE, cur * PAGE + PAGE).map((r) => <tr key={r.cnpj}><td>{(() => { const n = r.processes.find((x) => knownProcesses?.has(x)); return n ? <a href="#processos" className="inad-link" onClick={(e) => { e.preventDefault(); onOpenProcess?.(n) }}>{r.inspected}</a> : r.inspected })()}</td><td>{r.processes.map((n, i) => <span key={n}>{i ? ', ' : ''}{knownProcesses?.has(n) ? <a href="#processos" className="inad-link" onClick={(e) => { e.preventDefault(); onOpenProcess?.(n) }}>{n}</a> : <span title="Processo arquivado: não aparece na lista de Processos">{n}</span>}</span>)}</td><td>{dBR(r.opened)}</td><td>{dBR(r.aiDate) || '—'}</td><td>{r.phase}</td>

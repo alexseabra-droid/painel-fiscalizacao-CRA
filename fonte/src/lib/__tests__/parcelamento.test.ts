@@ -41,4 +41,10 @@ describe('parcelamento entre anos', () => {
     expect(t.parcels).toBe(ps.length)
     expect(t.value).toBe(250)
   })
+  it('Inadimplência PJ: parcelamentos de qualquer tipo de pagamento (include)', () => {
+    const ps = [pay({ tipo: 'Anuidade Pessoa Jurídica', parcela: '1/3' }), pay({ tipo: 'Anuidade Pessoa Jurídica', parcela: '2/3' }), pay({ cnpj: 'B1', tipo: 'Anuidade Pessoa Jurídica' })]
+    expect(paidInstallments(ps, [2026]).total.parcels).toBe(0) // padrão: só multas
+    const t = paidInstallments(ps, [2026], () => true).total
+    expect(t.parcels).toBe(3); expect(t.payers).toBe(2)
+  })
 })

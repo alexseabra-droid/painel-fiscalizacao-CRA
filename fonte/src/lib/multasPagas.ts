@@ -218,10 +218,10 @@ export type InstallmentRow = { label: string; payers: number; plans: number; par
  * Parcelamentos das multas pagas nos anos escolhidos (por CPF/CNPJ, débito, ano de referência e nº de parcelas).
  * Boleto: só o que já foi recebido ("k de N"); quitado/em andamento pelo parcelamento inteiro. Cartão de crédito: considerado pago; parcelas ainda não creditadas pela média.
  */
-export function paidInstallments(payments: Payment[], years: number[]) {
+export function paidInstallments(payments: Payment[], years: number[], include: (p: Payment) => boolean = isMulta) {
   const ys = new Set(years.map(String)), by = new Map<string, Payment[]>(), whole = new Map<string, Payment[]>()
   for (const p of payments) {
-    if (!isMulta(p)) continue
+    if (!include(p)) continue
     const k = p.cnpj || '?', w = whole.get(k) || []; w.push(p); whole.set(k, w)
     if (!ys.has(p.date.slice(0, 4))) continue
     const l = by.get(k) || []; l.push(p); by.set(k, l)
