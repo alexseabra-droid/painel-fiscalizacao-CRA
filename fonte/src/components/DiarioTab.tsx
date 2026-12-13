@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { CATEGORIAS, GRAVIDADE_LABEL, filterEntries, loadLocal, metaOptions, newId, openByMeta, persistDiario, syncDiario, todayISO, visible, type DiarioEntry, type DiarioFilter, type Gravidade } from '../lib/diario'
 import { saveFile } from '../lib/saveFile'
+import { isDemo } from '../lib/demo'
 
 type Rec = { start: () => void; stop: () => void; lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null }
 const speechCtor = (): (new () => Rec) | null => { const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }; return w.SpeechRecognition || w.webkitSpeechRecognition || null }
@@ -94,7 +95,8 @@ export function DiarioTab({ standalone = false }: { standalone?: boolean }) {
   const chip = (on: boolean): React.CSSProperties => ({ padding: '4px 10px', borderRadius: 14, border: `1px solid ${on ? '#13315c' : '#cfd8e6'}`, background: on ? '#13315c' : '#fff', color: on ? '#fff' : '#13315c', fontSize: 13, cursor: 'pointer' })
 
   return <div className="fiscal-dashboard">
-    <div className="section-heading compact"><div><p className="eyebrow">SÓ PARA O DONO</p><h3>Diário de bordo</h3>
+    <div className="section-heading compact"><div><p className="eyebrow">{isDemo() ? 'DEMONSTRAÇÃO — REGISTROS FICTÍCIOS' : 'SÓ PARA O DONO'}</p><h3>Diário de bordo</h3>
+      <p style={{ margin: '4px 0 8px', padding: '10px 12px', borderRadius: 8, background: '#eef3f8', fontSize: 14 }}><b>Para que serve:</b> guardar a memória do que atrapalhou o cumprimento das metas (sistema fora do ar, equipe reduzida, processo parado no Jurídico/CFA, correspondência devolvida). Cada relato fica ligado às metas afetadas, com gravidade e situação (aberto ou resolvido), para justificar atrasos com data e motivo, acompanhar o que ainda está pendente e mostrar como cada problema foi resolvido.</p>
       <p>Registre os problemas operacionais que impactam as metas (sistema fora do ar, falta de pessoal, processo parado no Jurídico/CFA…), digitando ou falando. Fica guardado só para você e <b>nunca entra em relatórios, apresentações nem no resumo do celular</b>.</p></div></div>
 
     <section style={{ ...card, marginBottom: 14 }}>

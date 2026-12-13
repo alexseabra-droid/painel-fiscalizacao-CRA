@@ -1,4 +1,5 @@
 import type { RawRow } from './processData'
+import type { DiarioEntry } from './diario'
 
 /**
  * Modo demonstração (pedido de 11/12/2026, só o dono do painel): carrega uma base FICTÍCIA gerada aqui para mostrar as telas a
@@ -10,7 +11,7 @@ let on = false
 export const isDemo = () => on
 export const setDemo = (v: boolean) => { on = v }
 /** Só o Diário de bordo (anotações pessoais do dono) fica fora da demonstração; as demais abas usam relatórios FICTÍCIOS gerados aqui. */
-export const DEMO_HIDDEN = ['diario']
+export const DEMO_HIDDEN: string[] = []
 
 export const DEMO_FISCAIS = ['ANA PAULA EXEMPLO', 'BRUNO FICTÍCIO SANTOS', 'CARLA DEMONSTRAÇÃO LIMA']
 const CIDADES = ['Salvador', 'Salvador', 'Salvador', 'Feira de Santana', 'Vitória da Conquista', 'Camaçari', 'Lauro de Freitas', 'Itabuna', 'Ilhéus', 'Juazeiro', 'Barreiras', 'Porto Seguro']
@@ -140,4 +141,19 @@ export function demoFinance(today = new Date()): DemoFinance {
     cobranca.push({ text: `CI Nº. ${ci} - ${MESES[m]} ${yy} - enviado em ${br}`, date: isoD(dt.getTime()), value: Math.round((90000 + r() * 210000) * 100) / 100 })
   }
   const v = { payments, registros, cobranca }; finCache = { key, v }; return v
+}
+
+/** Diário de bordo FICTÍCIO (só na demonstração): relatos inventados, para mostrar como o registro funciona. */
+export function demoDiario(today = new Date()): DiarioEntry[] {
+  const iso = (back: number) => { const d = new Date(today.getTime() - back * DAY); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  const mk = (i: number, back: number, text: string, categoria: string, metas: string[], gravidade: DiarioEntry['gravidade'], extra: Partial<DiarioEntry> = {}): DiarioEntry =>
+    ({ id: `demo-${i}`, date: iso(back), text, categoria, metas, gravidade, status: 'aberto', via: i % 2 ? 'voz' : 'digitado', criadoEm: iso(back) + 'T12:00:00.000Z', atualizadoEm: iso(back) + 'T12:00:00.000Z', ...extra })
+  return [
+    mk(1, 2, 'Sistema de andamentos instável desde segunda: os fiscais não conseguiram lançar o Auto de Infração de vários processos.', 'Sistema (SISCAF / SisDoc)', ['Meta 2', 'Geral'], 'alta'),
+    mk(2, 6, 'Um fiscal de licença por 15 dias; os processos dele ficaram sem movimentação e vão atrasar o prazo da notificação.', 'Equipe / pessoal', ['Meta 1'], 'media'),
+    mk(3, 9, 'Cinco processos parados no Jurídico aguardando parecer; sem retorno há mais de 30 dias.', 'Jurídico / CFA', ['Meta 3'], 'media'),
+    mk(4, 14, 'Muitas correspondências devolvidas pelos Correios: endereços desatualizados atrasam as intimações.', 'Prazos / correspondência (AR)', ['Meta 4'], 'baixa'),
+    mk(5, 21, 'Fora do ar o acesso ao SISCAF por dois dias.', 'Sistema (SISCAF / SisDoc)', ['Geral'], 'alta', { status: 'resolvido', resolvidoEm: iso(19), solucao: 'Acesso restabelecido pelo suporte; os lançamentos atrasados foram feitos no dia seguinte.' }),
+    mk(6, 33, 'Divergência na base de processos: números duplicados entre duas planilhas.', 'Dados / base de processos', ['Geral'], 'baixa', { status: 'resolvido', resolvidoEm: iso(30), solucao: 'Planilha corrigida e carregada novamente.' })
+  ]
 }

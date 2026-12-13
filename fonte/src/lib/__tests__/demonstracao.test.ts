@@ -60,3 +60,10 @@ describe('relatórios fictícios da demonstração', () => {
     expect(f.registros.every((r) => r.number.startsWith('DEMO-'))).toBe(true)
   })
 })
+
+it('diário de bordo fictício na demonstração', async () => {
+  const { loadLocal } = await import('../diario')
+  setDemo(true)
+  try { const l = loadLocal(); expect(l.length).toBeGreaterThan(3); expect(l.some((e) => e.status === 'resolvido')).toBe(true) } finally { setDemo(false) }
+  expect(loadLocal()).toEqual([]) // fora da demonstração não aparece nada
+})

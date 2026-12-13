@@ -4,7 +4,7 @@
  * Nunca entra em relatórios, PPTX, apresentações, Consolidada nem no resumo do celular.
  */
 import { REGIONAL, META_RULES } from './config'
-import { isDemo } from './demo'
+import { demoDiario, isDemo } from './demo'
 
 export type Gravidade = 'baixa' | 'media' | 'alta'
 export type DiarioEntry = {
@@ -45,7 +45,7 @@ export function mergeEntries(a: DiarioEntry[], b: DiarioEntry[]): DiarioEntry[] 
 }
 
 export function loadLocal(): DiarioEntry[] {
-  if (isDemo()) return []
+  if (isDemo()) return demoDiario()
   try { const v = JSON.parse(localStorage.getItem(key()) || '[]'); return valid(v) ? v : [] } catch { return [] }
 }
 function saveLocal(list: DiarioEntry[]) { try { localStorage.setItem(key(), JSON.stringify(list)) } catch { /* sem espaço */ } }
