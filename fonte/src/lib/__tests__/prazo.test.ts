@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { easter, isArRecebido, isBusinessDay, nextBusinessDay, prazoFim } from '../prazo'
+import { USAR_PRAZO_AR, easter, isArRecebido, isBusinessDay, nextBusinessDay, prazoFim } from '../prazo'
 import { buildDataset, type RawRow } from '../processData'
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day)
@@ -30,7 +30,7 @@ describe('prazo: 10 dias corridos a partir do 1º dia útil depois do AR', () =>
 })
 
 const row = (n: string, andamento: string, date: Date, i: number): RawRow => ({ numeroProcesso: n, nomeFiscal: 'FISCAL TESTE', nomeFiscalizado: 'EMPRESA TESTE LTDA', numeroCNPJ: '11.222.333/0001-81', andamento, dataAndamento: date, cidade: 'Salvador', motivoFiscalizacao: 'FALTA DE REGISTRO DE PESSOA JURÍDICA', sourceFile: 't', sourceSheet: 't', sourceRow: i + 2 })
-describe('prazo no processamento', () => {
+describe.skipIf(!USAR_PRAZO_AR)('prazo no processamento (regra do AR; desligada)', () => {
   const due = (rows: RawRow[]) => { const r = buildDataset(rows, {}, d(2026, 12, 20)); return r.allProcesses[0].dueDate }
   it('com AR recebido na sexta: 16/12 (e não data do ofício + 13)', () => {
     const rows = [row('00001/2026', 'FISC - TERMO DE ABERTURA', d(2026, 11, 20), 0), row('00001/2026', 'FISC - INTIMAÇÃO', d(2026, 12, 1), 1), row('00001/2026', 'FISC - AR ONLINE ENTREGUE', d(2026, 12, 4), 2)]
@@ -39,5 +39,17 @@ describe('prazo no processamento', () => {
   it('sem AR recebido: mantém data + 13 dias', () => {
     const rows = [row('00002/2026', 'FISC - TERMO DE ABERTURA', d(2026, 11, 20), 0), row('00002/2026', 'FISC - INTIMAÇÃO', d(2026, 12, 1), 1)]
     expect(iso(due(rows) as Date)).toBe('2026-12-14')
+  })
+  it('AR recebido e logo depois AR lido: o prazo conta do AR recebido', () => {
+    const rows = [row('00003/2026', 'FISC - TERMO DE ABERTURA', d(2026, 11, 20), 0), row('00003/2026', 'FISC - INTIMAÇÃO', d(2026, 12, 1), 1), row('00003/2026', 'FISC - AR RECEBIDO', d(2026, 12, 4), 2), row('00003/2026', 'FISC - AR LIDO', d(2026, 12, 7), 3)]
+    expect(iso(due(rows) as Date)).toBe('2026-12-16') // do AR recebido (sexta 04/12), não do lido (07/12 → 18/12)
+  })
+})
+
+describe('regra anterior (vigente): andamento + 13 dias, mesmo com AR recebido', () => {
+  it('não usa o AR', () => {
+    const rows = [row('00004/2026', 'FISC - TERMO DE ABERTURA', d(2026, 11, 20), 0), row('00004/2026', 'FISC - INTIMAÇÃO', d(2026, 12, 1), 1), row('00004/2026', 'FISC - AR RECEBIDO', d(2026, 12, 4), 2)]
+    const r = buildDataset(rows, {}, d(2026, 12, 20))
+    expect(iso(r.allProcesses[0].dueDate as Date)).toBe(USAR_PRAZO_AR ? '2026-12-16' : '2026-12-14')
   })
 })

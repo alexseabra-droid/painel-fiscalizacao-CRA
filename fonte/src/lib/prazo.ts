@@ -3,6 +3,8 @@
  * O INÍCIO do prazo pula sábado, domingo e feriado nacional (AR entregue na sexta: o prazo começa na segunda); o dia do início
  * é o dia 1, e a contagem seguinte é corrida (fim de semana e feriado contam). Sem AR recebido, vale o cálculo antigo (data do andamento + 13 dias).
  */
+/** DESLIGADA em 13/12/2026 (os dados mudaram muito; o coordenador voltou à regra anterior: andamento + 13 dias). Para religar, troque para true. */
+export const USAR_PRAZO_AR = false
 export const PRAZO_DIAS = 10
 export const PRAZO_ANTIGO_DIAS = 13
 

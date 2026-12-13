@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import { cityLabeler } from './city'
 import { AUTO_DEBT_AFTER_DEADLINE, PF_MOTIVE, REGIONAL, TARGET_PERCENT } from './config'
-import { PRAZO_ANTIGO_DIAS, isArRecebido, prazoFim } from './prazo'
+import { PRAZO_ANTIGO_DIAS, USAR_PRAZO_AR, isArRecebido, prazoFim } from './prazo'
 
 export const PHASES = [
   'Termo de Abertura',
@@ -552,6 +552,7 @@ export function buildDataset(rows: RawRow[], extras: Record<string, string[]> = 
     /** Prazo a partir do 1º AR recebido depois do andamento (até o próximo andamento não-AR); sem AR recebido, o cálculo antigo (andamento + 13 dias). */
     const dueAfter = (ev: AttributedEvent | undefined, until?: AttributedEvent): Date | null => {
       if (!ev?.dataAndamento) return null
+      if (!USAR_PRAZO_AR) return addDays(ev.dataAndamento, PRAZO_ANTIGO_DIAS)
       const from = events.indexOf(ev), to = until ? events.indexOf(until) : events.length
       for (let k = from + 1; k < to; k += 1) { const a = events[k]; if (a.isAr && a.dataAndamento && isArRecebido(a.andamento)) return prazoFim(a.dataAndamento) }
       return addDays(ev.dataAndamento, PRAZO_ANTIGO_DIAS)

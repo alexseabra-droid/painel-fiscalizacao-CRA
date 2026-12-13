@@ -72,7 +72,7 @@ function addTitle(sheet: XLSX.WorkSheet, title: string, endColumn: number) {
 }
 
 function currentRows(report: FiscalReport) {
-  const headers = ['Nome do fiscal', 'Número do processo', 'Nome do fiscalizado', 'CNPJ/CPF', 'Motivos da fiscalização', 'Fase atual', 'Andamento atual', 'Data da fase atual', 'Data limite do prazo', 'Último andamento registrado', 'Data do último andamento', 'Prazo vencido']
+  const headers = ['Nome do fiscal', 'Número do processo', 'Nome do fiscalizado', 'CNPJ/CPF', 'Motivos da fiscalização', 'Fase atual', 'Andamento atual', 'Data da fase atual', 'Data limite (13 dias)', 'Último andamento registrado', 'Data do último andamento', 'Prazo vencido']
   const rows: unknown[][] = [headers]
   for (const row of report.processes) {
     rows.push([row.fiscal, row.processNumber, row.inspectedName || '—', formatDocument(row.document), row.motive, row.currentPhase, row.currentStatus || '—', formatDate(row.stageDate), formatDate(row.dueDate), row.latestStatus || '—', formatDate(row.latestDate), row.overdue ? 'SIM' : 'NÃO'])
@@ -105,7 +105,7 @@ function buildIndividualWorkbook(report: FiscalReport, generatedAt: Date) {
     ['RELATÓRIO DE ACOMPANHAMENTO DE FISCALIZAÇÃO'],
     ['Fiscal', report.fiscal],
     ['Data-base', formatDate(generatedAt)],
-    ['Prazo de referência', '10 dias corridos a contar do 1º dia útil depois do AR recebido (sem AR recebido: data da fase + 13 dias) — número de dias não é exibido nas relações de processos'],
+    ['Prazo de referência', '13 dias corridos — número de dias não é exibido nas relações de processos'],
     ...(META_RULES ? [['Meta mínima', formatPercent(report.metrics.targetPercent)]] : []),
     [],
     ['Fase', 'Quantidade de processos atuais'],
@@ -122,7 +122,7 @@ function buildIndividualWorkbook(report: FiscalReport, generatedAt: Date) {
     [],
     ...(META_RULES ? [] : [['Percentual concluído', '(Arquivado + Notificação de Débito + Grau de Recurso/Remessa) ÷ Total']]),
     ...(!META_RULES ? [] : [['Fórmula aplicada', 'Base = Total − Arquivado − Notificação de Débito − Em Grau de Recurso no CFA + Ofício Remessa; percentual concluído = (Arquivado + Notificação + Grau de Recurso/Remessa) ÷ Total; percentual faltante = máximo(0, 70% − percentual concluído).'],
-    ['Regra de prazo', 'A data limite é o 10º dia corrido contado do 1º dia útil depois do AR recebido (o início pula fim de semana e feriado nacional); sem AR recebido, a data da fase atual + 13 dias. Datas vencidas ficam em vermelho, exceto fases encerradas/fora da base da meta.']])
+    ['Regra de prazo', 'A data limite é a data da fase atual + 13 dias. Datas vencidas ficam em vermelho, exceto fases encerradas/fora da base da meta.']])
   ]
   const summary = baseSheet(summaryRows, [64, 110, 18])
   addTitle(summary, 'RELATÓRIO DE ACOMPANHAMENTO DE FISCALIZAÇÃO', 2)
@@ -179,7 +179,7 @@ function buildConsolidatedWorkbook(result: ProcessingResult) {
   addTitle(index, 'Painel da Fiscalização CRA — índice dos relatórios', 2)
   XLSX.utils.book_append_sheet(wb, index, 'Índice')
 
-  const allHeaders = ['Nome do fiscal', 'Número do processo', 'Nome do fiscalizado', 'CNPJ/CPF', 'Motivos da fiscalização', 'Fase atual', 'Andamento atual', 'Data da fase atual', 'Data limite do prazo', 'Prazo vencido']
+  const allHeaders = ['Nome do fiscal', 'Número do processo', 'Nome do fiscalizado', 'CNPJ/CPF', 'Motivos da fiscalização', 'Fase atual', 'Andamento atual', 'Data da fase atual', 'Data limite (13 dias)', 'Prazo vencido']
   const allRows: unknown[][] = [allHeaders]
   for (const report of result.reports) {
     for (const row of report.processes) allRows.push([row.fiscal, row.processNumber, row.inspectedName || '—', formatDocument(row.document), row.motive, row.currentPhase, row.currentStatus || '—', formatDate(row.stageDate), formatDate(row.dueDate), row.overdue ? 'SIM' : 'NÃO'])
