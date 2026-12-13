@@ -1,5 +1,5 @@
 import { AccessState, canDownload, canView, initialAccess, landingTab, resolveAccess, tabAllowed as tabAllowedBy } from './lib/acesso'
-import { DEMO_HIDDEN, demoBase, demoMailto, isDemo, setDemo } from './lib/demo'
+import { DEMO_HIDDEN, demoBase, demoMailto, isDemo, loadDemoEmail, saveDemoEmail, setDemo, validEmail } from './lib/demo'
 import { REGIONAL } from './lib/config'
 import { AccessPanel } from './components/AccessPanel'
 import { AccessDenied } from './components/AccessDenied'
@@ -88,7 +88,14 @@ function App() {
   /** Sair: recarrega a página, que restaura as bases reais guardadas neste navegador. */
   const [demoSite, setDemoSite] = useState('')
   useEffect(() => { if (demo) void import('./lib/acesso').then((m) => m.loadGithubUrl()).then((u) => setDemoSite(u || window.location.href.split('#')[0])).catch(() => setDemoSite(window.location.href.split('#')[0])) }, [demo])
-  const demoEmail = demo ? demoMailto(demoSite || window.location.href.split('#')[0], REGIONAL.sigla) : ''
+  const [demoTo, setDemoTo] = useState('')
+  useEffect(() => { if (demo) void loadDemoEmail().then(setDemoTo) }, [demo])
+  const changeDemoTo = async () => {
+    const v = window.prompt('E-mail do destinatário da demonstração (deixe vazio para escolher na hora):', demoTo); if (v === null) return
+    if (v.trim() && !validEmail(v)) { window.alert('E-mail inválido.'); return }
+    if (await saveDemoEmail(v)) setDemoTo(v.trim()); else window.alert('Não foi possível salvar o destinatário.')
+  }
+  const demoEmail = demo ? demoMailto(demoSite || window.location.href.split('#')[0], REGIONAL.sigla, demoTo) : ''
   const exitDemo = () => { setDemo(false); window.location.reload() }
   // Nível "Só consulta" sem Visão geral e Metas do setor (pedido de 11/12/2026): aba fora do nível volta para a inicial permitida.
   useEffect(() => { if (access.status !== 'loading' && !tabAllowed(access, tab)) setTab(landingTab(access)) }, [access, tab])
@@ -262,7 +269,7 @@ function App() {
 
     <main className="main-content">
       <header className="topbar"><div><p className="eyebrow">{result ? 'PAINEL DA FISCALIZAÇÃO / ' + (TABS.find((t) => t.id === tab)?.hint || '').toUpperCase() : 'CENTRAL OPERACIONAL'}</p><h1>{result ? TABS.find((t) => t.id === tab)?.label : 'Do upload ao relatório.'}</h1></div><div className="topbar-side"><button type="button" className="share-button" onClick={() => setSharing(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M14 6l6 6-6 6M4 5v14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>Compartilhar</button>{access.status === 'owner' && <button type="button" className="share-button" onClick={() => setAccessOpen(true)} title="Quem pode usar o painel">Acessos</button>}{isAdmin && (demo ? <button type="button" className="share-button" onClick={exitDemo} title="Volta para as suas bases">Sair da demonstração</button> : <button type="button" className="share-button" onClick={() => void startDemo()} title="Mostrar as telas com dados fictícios, sem carregar bases">Demonstração</button>)}{access.status === 'granted' && access.level === 'consulta' && <span className="access-badge" title="Você pode ver os painéis, sem baixar relatórios">Só consulta</span>}<div className="today"><span>DATA-BASE</span><strong>{todayLabel}</strong></div></div></header>
-      {demo && <div role="status" style={{ margin: '0 0 14px', padding: '10px 14px', borderRadius: 10, background: '#fff4d6', border: '1px solid #e2b93b', fontSize: 14 }}><strong>MODO DEMONSTRAÇÃO — dados fictícios.</strong> Fiscais, empresas, CNPJ e números são inventados; nada é gravado e as abas de relatórios do SISCAF ficam ocultas. <a className="ghost-button" href={demoEmail} title="Abre o seu e-mail com a mensagem pronta (sem dados reais)">Compartilhar por e-mail</a> <button type="button" className="ghost-button" onClick={exitDemo}>Sair da demonstração</button></div>}
+      {demo && <div role="status" style={{ margin: '0 0 14px', padding: '10px 14px', borderRadius: 10, background: '#fff4d6', border: '1px solid #e2b93b', fontSize: 14 }}><strong>MODO DEMONSTRAÇÃO — dados fictícios.</strong> Fiscais, empresas, CNPJ e números são inventados; nada é gravado e as abas de relatórios do SISCAF ficam ocultas. <a className="ghost-button" href={demoEmail} title="Abre o seu e-mail com a mensagem pronta (sem dados reais)">Compartilhar por e-mail</a> <button type="button" className="ghost-button" onClick={() => void changeDemoTo()} title={demoTo ? 'Destinatário atual: ' + demoTo : 'Sem destinatário fixo'}>Alterar destinatário</button> <button type="button" className="ghost-button" onClick={exitDemo}>Sair da demonstração</button></div>}
       {sharing && <SharePanel onClose={() => setSharing(false)} />}
       {accessOpen && <AccessPanel onClose={() => setAccessOpen(false)} />}
       {regionalOpen && canDownload(access) && <RegionalPanel onClose={() => setRegionalOpen(false)} />}

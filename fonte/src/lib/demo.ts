@@ -74,8 +74,18 @@ export function demoBase(today = new Date()): { rows: RawRow[]; extras: Record<s
 }
 
 /** Mensagem de e-mail para compartilhar a demonstração (sem nenhum dado real; só o endereço do painel). */
-export function demoMailto(site: string, sigla: string): string {
+export function demoMailto(site: string, sigla: string, to = ''): string {
   const subject = `Demonstração do Painel da Fiscalização ${sigla}`
   const body = `Olá,\n\nGostaria de apresentar o Painel da Fiscalização ${sigla}: visão geral dos processos, metas dos fiscais, motivos, panorama dos processos e relatórios, tudo em um só lugar.\n\nA demonstração usa dados fictícios (fiscais, empresas e números inventados), sem nenhuma informação real.\n\nEndereço do painel: ${site}\n\nO acesso é por convite. Se quiser ver ao vivo, é só me avisar e agendamos uma apresentação.\n\nAtenciosamente.`
-  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
+/** Destinatário do e-mail da demonstração: guardado no banco do painel (documento só do dono), fora do código público. */
+export const DEMO_DOC = 'cadastro/demo'
+export const validEmail = (e: string) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(e.trim())
+export async function loadDemoEmail(): Promise<string> {
+  try { const { readOwnerDoc } = await import('./acesso'); const d = await readOwnerDoc(DEMO_DOC); return typeof d?.email === 'string' && validEmail(d.email) ? d.email.trim() : '' } catch { return '' }
+}
+export async function saveDemoEmail(email: string): Promise<boolean> {
+  try { const { writeOwnerDoc } = await import('./acesso'); return await writeOwnerDoc(DEMO_DOC, { email: email.trim() }) } catch { return false }
 }

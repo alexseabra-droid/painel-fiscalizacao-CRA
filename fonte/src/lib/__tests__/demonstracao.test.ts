@@ -41,3 +41,7 @@ describe('e-mail da demonstração', () => {
     expect(decodeURIComponent(m.split('subject=')[1].split('&')[0])).toContain('CRA-XX')
   })
 })
+
+it('mailto com destinatário', () => {
+  expect(demoMailto('https://x.y/', 'CRA-XX', 'fulano@exemplo.com').startsWith('mailto:fulano@exemplo.com?subject=')).toBe(true)
+})
