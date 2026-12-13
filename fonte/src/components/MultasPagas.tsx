@@ -204,12 +204,6 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
         <textarea value={cobEdit} onChange={(e) => setCobEdit(e.target.value)} rows={10} style={{ width: '100%', fontFamily: 'inherit', fontSize: 13 }} />
         <button className="primary-button" onClick={saveCob}>Salvar lista</button>
       </div> : cobData.list.length ? <>
-        <div className="fiscal-dashboard-table-wrap" style={{ marginTop: 8 }}><table className="fiscal-dashboard-table"><thead><tr><th>Encaminhamento</th><th>Data do envio</th><th>Valor</th></tr></thead><tbody>
-          {cobData.list.map((c, i) => <tr key={i}><td>{c.text}</td><td>{fmtDate(c.date)}</td><td className="dashboard-number" style={c.value < 0 ? { color: '#b42318' } : undefined}>{c.value < 0 ? `(${brl(-c.value)})` : brl(c.value)}</td></tr>)}
-          {cobData.removed !== 0 && <tr><td>Enviado ({cobData.count} CIs)</td><td></td><td className="dashboard-number">{brl(cobData.sent)}</td></tr>}
-          {cobData.removed !== 0 && <tr><td>Retiradas</td><td></td><td className="dashboard-number" style={{ color: '#b42318' }}>({brl(-cobData.removed)})</td></tr>}
-          <tr style={{ fontWeight: 700, background: '#eef3f8' }}><td>Total encaminhado para cobrança em {cobY}</td><td></td><td className="dashboard-number">{brl(cobData.total)}</td></tr>
-        </tbody></table></div>
         <p style={{ fontSize: 12, opacity: .75, margin: '6px 0 0' }}>Comunicações internas (CI) ao Financeiro, informadas pela coordenação; não vêm das bases.{cobYears.length > 1 ? ` Outros anos na lista: ${cobYears.filter((y) => y !== cobY).join(', ')} (escolha o ano acima).` : ''}</p>
       </> : <p style={{ fontSize: 13, margin: '6px 0 0' }}>Nenhum encaminhamento informado para {cobY}.</p>}
     </section>}
