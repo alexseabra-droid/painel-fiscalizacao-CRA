@@ -50,11 +50,6 @@ async function speakBrowser(text: string): Promise<void> {
   })
 }
 
-/** A voz do Claude só vale se declarar português; senão usa a voz pt-BR do navegador (evita ler com sotaque de outro idioma). */
-async function suportaPt(tts: Tts): Promise<boolean> {
-  try { const l = await (tts as unknown as { languages?: () => Promise<string[]> }).languages?.(); return !l || l.some((x) => /^pt/i.test(x)) } catch { return true }
-}
-
 /** Há voz disponível? 'claude', 'browser' ou null. */
 export async function vozDisponivel(): Promise<'claude' | 'browser' | null> {
   if (await claudeTts()) return 'claude'
@@ -65,7 +60,14 @@ export async function vozDisponivel(): Promise<'claude' | 'browser' | null> {
 export async function falar(text: string): Promise<void> {
   const fala = falaPtBR(text)
   const tts = await claudeTts()
-  if (tts && await suportaPt(tts)) { await tts.speak(chunks(fala).map((t) => ({ text: t, language: 'pt-BR', rate: 0.95 })), { language: 'pt-BR' }); return }
+  if (tts) {
+    try { await tts.speak(chunks(fala).map((t) => ({ text: t, language: 'pt-BR', rate: 0.95 })), { language: 'pt-BR' }); return }
+    catch (e) {
+      // Pedidos do usuário (parar, clique, permissão, microfone) seguem como estão; falha do serviço de voz cai na voz pt-BR do navegador.
+      const code = (e as { code?: string })?.code
+      if (code === 'stopped' || code === 'no_gesture' || code === 'not_granted' || code === 'busy' || typeof speechSynthesis === 'undefined') throw e
+    }
+  }
   if (typeof speechSynthesis === 'undefined') throw { code: 'unavailable' }
   for (const t of chunks(fala)) await speakBrowser(t)
 }

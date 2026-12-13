@@ -51,7 +51,7 @@ export async function buildRegistroPJDeck(d: RegistroData, opts: { asOf: Date; c
   s.addNotes("Por ano: " + ys.map((y) => y.year + ", " + n(y.fromFisc) + " de " + n(y.opened) + (y.ia && y.fiscais ? " (Projeto IA " + n(y.ia.fromFisc) + " de " + n(y.ia.opened) + "; fiscais " + n(y.fiscais.fromFisc) + " de " + n(y.fiscais.opened) + ")" : "")).join("; ") + ".")
 
   // Comparativo com o total de registros do regional (pedido de 11/12/2026)
-  const cmp = registroComparativo(d)
+  const cmp = opts.consolidated ? null : registroComparativo(d) // fora da Consolidada (pedido de 13/12/2026)
   if (cmp) {
     s = pres.addSlide({ masterName: "CONTEUDO" }); title(s, "COMPARATIVO COM O TOTAL", "Registros de PJ no " + REGIONAL.sigla + " × vindos da fiscalização")
     tbl(s, [[hdr("Ano"), hdr("Total no " + REGIONAL.sigla), hdr("Da fiscalização"), hdr("Demais"), hdr("%")], ...cmp.rows.map((r) => [cell(r.year), cell(n(r.registered)), cell(n(r.fromFisc), { bold: true, color: K.green }), cell(n(r.others)), cell(r.pct, { bold: true })]),
@@ -61,7 +61,7 @@ export async function buildRegistroPJDeck(d: RegistroData, opts: { asOf: Date; c
     s.addNotes("Do total de PJ registradas no " + REGIONAL.sigla + ", vieram da fiscalização: " + cmp.rows.map((r) => r.year + ", " + n(r.fromFisc) + " de " + n(r.registered) + " (" + r.pct + ")").join("; ") + ". No período, " + n(cmp.total.fromFisc) + " de " + n(cmp.total.registered) + " (" + cmp.total.pct + ").")
   }
 
-  // Consolidada: sem as lâminas por fiscal e da lista de empresas (pedido de 10/12/2026)
+  // Consolidada: sem as lâminas por fiscal, da lista de empresas e do comparativo com o total (pedidos de 10 e 13/12/2026)
   if (d.byFiscal.length && !opts.consolidated) {
     s = pres.addSlide({ masterName: "CONTEUDO" }); title(s, "POR FISCAL", "Fiscal do processo que levou ao registro")
     tbl(s, [[hdr("Fiscal"), hdr("PJ registradas"), hdr("% do total")], ...d.byFiscal.map((f) => [lbl(f.fiscal), cell(n(f.total)), cell(pctTxt(f.total, t.fromFisc))]), [lbl("Total", TOT), cell(n(t.fromFisc), TOT), cell("100,0%", TOT)]], 0.5, 1.5, 8.5, [5, 1.9, 1.6], 0.42)
