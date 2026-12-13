@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx'
 import { cityLabeler } from './city'
-import { AUTO_DEBT_AFTER_DEADLINE, DEADLINE_DAYS, PF_MOTIVE, REGIONAL, TARGET_PERCENT } from './config'
+import { AUTO_DEBT_AFTER_DEADLINE, PF_MOTIVE, REGIONAL, TARGET_PERCENT } from './config'
+import { PRAZO_ANTIGO_DIAS, isArRecebido, prazoFim } from './prazo'
 
 export const PHASES = [
   'Termo de Abertura',
@@ -548,7 +549,14 @@ export function buildDataset(rows: RawRow[], extras: Record<string, string[]> = 
     const currentPhaseEvents = events.filter((event) => !event.isAr && event.phase === rawPhase)
     const lastPhaseEvent = currentPhaseEvents[currentPhaseEvents.length - 1] || current
     const stageDate = lastPhaseEvent?.dataAndamento || null
-    const dueDate = addDays(stageDate, DEADLINE_DAYS)
+    /** Prazo a partir do 1º AR recebido depois do andamento (até o próximo andamento não-AR); sem AR recebido, o cálculo antigo (andamento + 13 dias). */
+    const dueAfter = (ev: AttributedEvent | undefined, until?: AttributedEvent): Date | null => {
+      if (!ev?.dataAndamento) return null
+      const from = events.indexOf(ev), to = until ? events.indexOf(until) : events.length
+      for (let k = from + 1; k < to; k += 1) { const a = events[k]; if (a.isAr && a.dataAndamento && isArRecebido(a.andamento)) return prazoFim(a.dataAndamento) }
+      return addDays(ev.dataAndamento, PRAZO_ANTIGO_DIAS)
+    }
+    const dueDate = lastPhaseEvent ? dueAfter(lastPhaseEvent) : addDays(stageDate, PRAZO_ANTIGO_DIAS)
     const todayOnly = dateOnly(today) as Date
     // Regra: processo em "Ofício Recurso ao CFA" cujo prazo (após o AR) venceu vira Notificação de Débito, na data do vencimento.
     const autoDebt = AUTO_DEBT_AFTER_DEADLINE && rawPhase === 'Ofício Recurso ao CFA' && Boolean(dueDate && dueDate < todayOnly)
@@ -565,7 +573,7 @@ export function buildDataset(rows: RawRow[], extras: Record<string, string[]> = 
       if (event.phase !== 'Enviado CI ao Financeiro') push(histT, event.dataAndamento, isFinal, event.phase)
       // "Ofício Recurso ao CFA" sem nova etapa dentro do prazo: vira Notificação de Débito na data do vencimento.
       if (AUTO_DEBT_AFTER_DEADLINE && event.phase === 'Ofício Recurso ao CFA') {
-        const due = addDays(event.dataAndamento, DEADLINE_DAYS), nextEvent = nonAr[i + 1], next = nextEvent?.dataAndamento || null
+        const nextEvent = nonAr[i + 1], due = dueAfter(event, nextEvent), next = nextEvent?.dataAndamento || null
         // Se o andamento seguinte já é a Notificação de Débito, vale a data real dela. Senão, o Ofício vira Notificação na data do vencimento.
         if (due && nextEvent?.phase !== 'Notificação de Débito' && (next ? due < next : due < todayOnly)) {
           push(finalHistory, due, true, 'Notificação de Débito'); push(histT, due, true, 'Notificação de Débito')

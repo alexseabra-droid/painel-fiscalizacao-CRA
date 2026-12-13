@@ -89,7 +89,7 @@ describe.skipIf(!existsSync(arquivo))('base completa — estoque de 30/09/2026 d
   it('estoque, finalizados desde 01/10 e 70% por fiscal', () => {
     const m = computeStockMeta(r, hoje)!
     const row = (nome: string) => m.rows.find((x) => x.fiscal.startsWith(nome))!
-    expect([row('EBER'), row('LUIS'), row('VANESSA'), row('ALEXANDRE')].map((x) => [x.base, x.finalized])).toEqual([[169, 74], [294, 105], [311, 108], [446, 165]])
+    expect([row('EBER'), row('LUIS'), row('VANESSA'), row('ALEXANDRE')].map((x) => [x.base, x.finalized])).toEqual([[169, 74], [294, 105], [311, 108], [449, 166]])
     expect(m.total).toMatchObject({ base: 774, finalized: 287, target: Math.ceil(TARGET_PERCENT * 774) })
     expect(m.total.months.map((x) => x.finalized)).toEqual([113, 172, 2])
     expect(row('ALEXANDRE').applies).toBe(false)

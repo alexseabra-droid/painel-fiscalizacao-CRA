@@ -40,7 +40,8 @@ const cnpj = (i: number) => { const b = String(90000000 + i).padStart(8, '0'); r
 const DAY = 86400000
 
 /** Base fictícia: processos de (ano − 2) até hoje, 3 fiscais, trajetórias e motivos com proporções parecidas com as reais. */
-export function demoBase(today = new Date()): { rows: RawRow[]; extras: Record<string, string[]> } {
+export function demoBase(now = new Date()): { rows: RawRow[]; extras: Record<string, string[]> } {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()) // sempre os mesmos números no mesmo dia
   const r = rng(20261211), rows: RawRow[] = [], extras: Record<string, string[]> = {}
   const year = today.getFullYear(), counters: Record<number, number> = {}
   let empresa = 0
@@ -99,7 +100,8 @@ export type DemoFinance = {
 }
 let finCache: { key: string; v: DemoFinance } | null = null
 const isoD = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-export function demoFinance(today = new Date()): DemoFinance {
+export function demoFinance(input = new Date()): DemoFinance {
+  const today = new Date(input.getFullYear(), input.getMonth(), input.getDate())
   const key = isoD(today.getTime()); if (finCache?.key === key) return finCache.v
   const base = demoBase(today), r = rng(7311), now = today.getTime()
   const byProc = new Map<string, typeof base.rows>()

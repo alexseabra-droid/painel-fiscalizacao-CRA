@@ -81,8 +81,7 @@ const dateFromIso = (iso: string, fallback: Date) => { const m = /^(\d{4})-(\d{2
 /** Meta mínima de conclusão por fiscal (70%). */
 export const TARGET_PERCENT = REGIONAL.metaPercent / 100
 
-/** Prazo, em dias corridos, a partir do último andamento não-AR da fase atual. */
-export const DEADLINE_DAYS = 13
+/** Prazo (regra de 13/12/2026): 10 dias corridos a contar do 1º dia útil depois do AR recebido (ver prazo.ts); sem AR recebido, o andamento + 13 dias. */
 /** Processo em "Ofício Recurso ao CFA" com o prazo vencido (prazo após o AR) passa a Notificação de Débito, na data do vencimento. */
 export const AUTO_DEBT_AFTER_DEADLINE = true
 
