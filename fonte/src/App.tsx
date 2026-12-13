@@ -311,7 +311,7 @@ function App() {
           <PhaseDashboard activeReports={result.reports} onPick={applyFilter} />
         </div>
         {tabAllowed(access, 'panorama') && <div className="tab-panel" hidden={tab !== 'panorama'}>
-          <ProcessosPanorama result={fullResult || result} rows={parsed.rows} extras={parsed.extras} canSeeOutras={tabAllowed(access, 'outras')} onTab={(t) => { setTab(t); window.scrollTo({ top: 0 }) }} onPlace={(place) => { applyFilter({ place }); window.scrollTo({ top: 0 }) }} />
+          <ProcessosPanorama result={fullResult || result} rows={parsed.rows} extras={parsed.extras} canSeeOutras={tabAllowed(access, 'outras')} onOpenProcesses={(numbers, label) => applyFilter({ numbers, listLabel: label })} onTab={(t) => { setTab(t); window.scrollTo({ top: 0 }) }} onPlace={(place) => { applyFilter({ place }); window.scrollTo({ top: 0 }) }} />
         </div>}
         <div className="tab-panel" hidden={tab !== 'processos'}>
           <OperationalView key={result.generatedAt.getTime()} result={result} processView={processView} pending={pending} />

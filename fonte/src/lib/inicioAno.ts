@@ -28,7 +28,7 @@ export function computeAbertosPorMes(result: ProcessingResult, extras: Record<st
     const list = recs.filter((p) => p.firstDate!.getMonth() === m)
     const ia = list.filter((p) => isIA(p.number, p.fiscal, p.year)).length
     const ativos = list.filter((p) => !p.closed).length
-    return { label, total: list.length, ia, semIa: list.length - ia, ativos, finalizados: list.length - ativos }
+    return { label, total: list.length, ia, semIa: list.length - ia, ativos, finalizados: list.length - ativos, ativosNumeros: list.filter((p) => !p.closed).map((p) => p.number) }
   })
   const last = months.reduce((k, x, i) => (x.total ? i : k), -1)
   return { year, months: months.slice(0, last + 1), total: recs.length, ativos: recs.filter((p) => !p.closed).length }

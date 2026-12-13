@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadCobranca } from '../lib/cobranca'
+import { computeAbertosPorMes } from '../lib/inicioAno'
 import { computeOndeEsta } from '../lib/ondeEsta'
 import { computeOverview, type OverviewCard } from '../lib/overview'
 import { loadReceipts, type SavedReceipts } from '../lib/recebimentos'
@@ -13,13 +14,13 @@ const big: React.CSSProperties = { fontSize: 26, fontWeight: 800, color: '#13315
 const TONE = { good: { fontSize: 13, color: '#0b7d4e', fontWeight: 700 }, bad: { fontSize: 13, color: '#b42318', fontWeight: 700 }, muted: { fontSize: 13, opacity: .8 }, money: { fontSize: 22, fontWeight: 800, color: '#0b7d4e', lineHeight: 1.2 } } as const
 
 /** Barras empilhadas IA × sem IA; a última (resultado de hoje) em destaque, as demais esmaecidas (pedido de 12/12/2026). */
-export function ActivesChart({ bars }: { bars: NonNullable<OverviewCard['chart']> }) {
+export function ActivesChart({ bars, links, onOpen }: { bars: NonNullable<OverviewCard['chart']>; links?: Record<string, string[]>; onOpen?: (numbers: string[], label: string) => void }) {
   const max = Math.max(1, ...bars.map((b) => b.total))
   const hasStrong = bars.some((b) => b.strong)
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 5, margin: '4px 0 8px' }}>
     <div style={{ fontSize: 12, display: 'flex', gap: 14 }}><span style={{ color: '#9a6f1f', fontWeight: 700 }}>■ Criados pela IA</span><span style={{ color: '#12776c', fontWeight: 700 }}>■ Sem IA</span></div>
     {bars.map((b) => <div key={b.label} style={{ opacity: hasStrong && !b.strong ? .5 : 1 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: b.strong ? 14 : 12, fontWeight: b.strong ? 800 : 500, color: '#13315c' }}><span>{b.label}</span><span>{n(b.total)} <span style={{ fontWeight: 400, opacity: .75 }}>(IA {n(b.ia)} • sem IA {n(b.semIa)})</span>{b.ativos !== undefined && <span style={{ fontWeight: 700, color: '#13315c' }}> • {n(b.ativos)} ainda abertos</span>}</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: b.strong ? 14 : 12, fontWeight: b.strong ? 800 : 500, color: '#13315c' }}><span>{b.label}</span><span>{n(b.total)} <span style={{ fontWeight: 400, opacity: .75 }}>(IA {n(b.ia)} • sem IA {n(b.semIa)})</span>{b.ativos !== undefined && (onOpen && links?.[b.label]?.length ? <button type="button" onClick={() => onOpen(links[b.label], `abertos em ${b.label} e ainda ativos`)} title="Ver a lista destes processos" style={{ all: 'unset', cursor: 'pointer', fontWeight: 700, color: '#0b57d0', textDecoration: 'underline' }}> • {n(b.ativos)} ainda abertos</button> : <span style={{ fontWeight: 700, color: '#13315c' }}> • {n(b.ativos)} ainda abertos</span>)}</span></div>
       <div style={{ display: 'flex', height: b.strong ? 26 : 14, width: `${Math.max(2, (b.total / max) * 100)}%`, borderRadius: 4, overflow: 'hidden', background: '#e6ecf3', outline: b.strong ? '2px solid #13315c' : undefined }} title={`${n(b.ia)} IA • ${n(b.semIa)} sem IA`}>
         <div style={{ width: `${b.total ? (b.ia / b.total) * 100 : 0}%`, background: '#c8963e' }} /><div style={{ flex: 1, background: '#1b998b' }} /></div>
     </div>)}
@@ -27,10 +28,10 @@ export function ActivesChart({ bars }: { bars: NonNullable<OverviewCard['chart']
 }
 
 /** Um card de "Principais resultados" (Visão geral e celular usam o mesmo desenho). */
-export function HighlightCard({ c, action }: { c: OverviewCard; action?: React.ReactNode }) {
+export function HighlightCard({ c, action, links, onOpen }: { c: OverviewCard; action?: React.ReactNode; links?: Record<string, string[]>; onOpen?: (numbers: string[], label: string) => void }) {
   return <div style={card}><small style={{ opacity: .7 }}>{c.kicker}</small><span style={big}>{c.value}</span>
     {c.goals && <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none', fontSize: 13, lineHeight: 1.5 }}>{c.goals.map((g) => <li key={g.id} style={{ display: 'flex', gap: 8 }}><span style={{ color: g.reached ? '#0b7d4e' : '#b42318', fontWeight: 700, minWidth: 54, textAlign: 'right' }}>{g.pctText}</span><span title={g.title}>{g.id}. {g.label} <span style={{ opacity: .6 }}>({n(g.done)} de {n(g.planned)})</span></span></li>)}</ul>}
-    {c.chart && <ActivesChart bars={c.chart} />}
+    {c.chart && <ActivesChart bars={c.chart} links={links} onOpen={onOpen} />}
     {c.table && <table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%' }}><tbody>{c.table.map((r, i) => <tr key={i} style={i === 0 ? { color: '#5c6b7a', fontSize: 12 } : undefined}>{r.map((x, j) => <td key={j} style={{ padding: '3px 6px', borderBottom: '1px solid #e6ecf3', textAlign: j ? 'right' : 'left', fontWeight: c.key === 'inicio' ? (/^= |^Ativos em/.test(r[0]) ? 700 : undefined) : i && j === 1 && x !== 'não informado' ? 700 : undefined, color: x.startsWith('+') ? '#0b7d4e' : x.startsWith('-') ? '#b42318' : undefined }}>{x}</td>)}</tr>)}</tbody></table>}
     {c.lines.map((l, i) => <span key={i} style={l.tone ? TONE[l.tone] : { fontSize: l.strong ? 13 : 14 }}>{l.strong && <strong>{l.strong} </strong>}{l.text}</span>)}
     {action}</div>
@@ -66,7 +67,7 @@ export function OverviewHighlights({ result, rows, extras, reloadKey, canSee, on
 }
 
 /** Seção "Panorama dos processos" (aba Processos): todo o detalhe de processos junto; a Visão geral fica só com o resumo (pedido de 13/12/2026). Só na tela. */
-export function ProcessosPanorama({ result, rows, extras, canSeeOutras, onPlace, onTab }: { result: ProcessingResult; rows: RawRow[]; extras: Record<string, string[]>; canSeeOutras: boolean; onPlace?: (place: string) => void; onTab?: (t: TabId) => void }) {
+export function ProcessosPanorama({ result, rows, extras, canSeeOutras, onPlace, onTab, onOpenProcesses }: { onOpenProcesses?: (numbers: string[], label: string) => void; result: ProcessingResult; rows: RawRow[]; extras: Record<string, string[]>; canSeeOutras: boolean; onPlace?: (place: string) => void; onTab?: (t: TabId) => void }) {
   const o = useMemo(() => computeOverview(result, rows, extras, [], null, [], (t) => t === 'processos'), [result, rows, extras])
   const asOf = result.generatedAt || new Date()
   const fora = useMemo(() => (canSeeOutras ? computeOndeEsta(rows, asOf) : []), [canSeeOutras, rows, asOf])
@@ -77,11 +78,12 @@ export function ProcessosPanorama({ result, rows, extras, canSeeOutras, onPlace,
       ...(l.over180 ? [{ tone: 'bad' as const, text: `${n(l.over180)} há mais de 180 dias` }] : []),
       { tone: 'muted' as const, text: 'Pelos andamentos do SisDoc, que podem estar incompletos. Só para acompanhamento interno.' }] }))
   const detail = o.cards.filter((c) => c.detail)
+  const abertosLinks = useMemo(() => Object.fromEntries(computeAbertosPorMes(result, extras).months.map((m) => [m.label, m.ativosNumeros])), [result, extras])
   if (!detail.length && !foraCards.length) return null
   return <div className="fiscal-dashboard" style={{ marginBottom: 16 }}>
     <div className="section-heading compact"><div><p className="eyebrow">PANORAMA DOS PROCESSOS</p><h3>Ativos, origem em 01/01 e aberturas por mês</h3>
       <p>Todas as informações de processos juntas. A Visão geral mostra só o resumo; a lista com filtros está na aba Processos.</p></div></div>
-    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{[...detail, ...foraCards].map((c) => <HighlightCard key={c.key} c={c} action={foraCards.includes(c) ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{[...detail, ...foraCards].map((c) => <HighlightCard key={c.key} c={c} links={c.key === 'abertos' ? abertosLinks : undefined} onOpen={onOpenProcesses} action={foraCards.includes(c) ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
       {onPlace && <button type="button" className="ghost-button" onClick={() => onPlace(c.key === 'juridico' ? 'No Jurídico' : 'No CFA')}>Ver a lista →</button>}
       {onTab && <button type="button" className="ghost-button" onClick={() => onTab('outras')}>Outras informações →</button>}</div> : undefined} />)}</div>
   </div>

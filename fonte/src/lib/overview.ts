@@ -92,14 +92,14 @@ export function computeOverview(result: ProcessingResult, rows: RawRow[], extras
   }
   if (d.inad && canSee('inad')) {
     const I = d.inad
-    cards.push({ key: 'inad', tab: 'inad', tabLabel: 'Inadimplência PJ', kicker: `INADIMPLÊNCIA PJ ${I.year}`, value: `${n(I.paid)} de ${n(I.inspected)} pagaram`, lines: [{ tone: 'money', text: `${brl(I.value)} recebidos` }, { text: `${pc(I.paid, I.inspected)} das empresas fiscalizadas no ano pagaram` }] })
+    cards.push({ key: 'inad', tab: 'inad', tabLabel: 'Fiscalização Inadimplência PJ (resultados)', kicker: `INADIMPLÊNCIA PJ ${I.year}`, value: `${n(I.paid)} de ${n(I.inspected)} pagaram`, lines: [{ tone: 'money', text: `${brl(I.value)} recebidos` }, { text: `${pc(I.paid, I.inspected)} das empresas fiscalizadas no ano pagaram` }] })
   }
   const regY = registros && canSee('registro') ? computeRegistroPJ(rows, extras, registros).byYear.find((y) => y.year === year) : null
   if (regY) {
     const lines: OverviewLine[] = [{ text: `vindas de processo de Falta de Registro PJ • ${n(regY.opened)} processos desse motivo abertos em ${year}` }]
     if (regY.registered) lines.push({ strong: `${pctTxt(regY.fromFisc, regY.registered)} do total de registros de PJ no ${REGIONAL.sigla}`, text: `(${n(regY.fromFisc)} de ${n(regY.registered)} em ${year})` })
     if (regY.ia && regY.fiscais) lines.push({ tone: 'muted', text: `Projeto IA: ${n(regY.ia.fromFisc)} • Fiscais: ${n(regY.fiscais.fromFisc)}` })
-    cards.push({ key: 'registro', tab: 'registro', tabLabel: 'Registro PJ', kicker: `REGISTRO PJ ${year}`, value: `${n(regY.fromFisc)} PJ registradas`, lines })
+    cards.push({ key: 'registro', tab: 'registro', tabLabel: 'Fiscalização Registro PJ (resultados)', kicker: `REGISTRO PJ ${year}`, value: `${n(regY.fromFisc)} PJ registradas`, lines })
   }
   return { year, cards }
 }
