@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { REGIONAL } from '../lib/config'
-import { AccessLevel, AccessList, CRAS, effectiveLevel, formatCpf, loadAdmin, loadGithubUrl, myId, namesOf, newCode, normalizeCode, normalizeSiteUrl, Person, personErrors, Profile, publicFrom, Registry, saveAdmin, saveGithubUrl, searchPeople, STATIC_LIST_FILE, staticListJson } from '../lib/acesso'
+import { AccessLevel, AccessList, CRAS, GithubSync, loadGithubSync, normalizeRepo, pushStaticList, saveGithubSync, effectiveLevel, formatCpf, loadAdmin, loadGithubUrl, myId, namesOf, newCode, normalizeCode, normalizeSiteUrl, Person, personErrors, Profile, publicFrom, Registry, saveAdmin, saveGithubUrl, searchPeople, STATIC_LIST_FILE, staticListJson } from '../lib/acesso'
 import { saveFile } from '../lib/saveFile'
 import { accessLink, copyRich, shareLink } from '../lib/share'
 
@@ -49,6 +49,20 @@ export function AccessPanel({ onClose }: { onClose: () => void }) {
   const [site, setSite] = useState('')
   const [siteInput, setSiteInput] = useState('')
   useEffect(() => { void loadGithubUrl().then((u) => { setSite(u); setSiteInput(u) }) }, [])
+  const [gh, setGh] = useState<GithubSync>({ repo: '', token: '' })
+  const [ghEdit, setGhEdit] = useState<GithubSync>({ repo: '', token: '' })
+  useEffect(() => { void loadGithubSync().then((g) => { setGh(g); setGhEdit({ repo: g.repo, token: '' }) }) }, [])
+  /** Depois de gravar o cadastro, atualiza o acesso.json no GitHub (se o token estiver configurado). */
+  async function autoSync(reg: Registry, leg: AccessList, blk: boolean): Promise<string> {
+    if (!gh.repo || !gh.token) return ''
+    const r = await pushStaticList(await publicFrom(reg, leg, blk), gh)
+    return ` ${r.message}`
+  }
+  async function saveGh() {
+    const next = { repo: ghEdit.repo, token: ghEdit.token.trim() || gh.token }
+    try { await saveGithubSync(next); setGh({ repo: normalizeRepo(next.repo), token: next.token }); setGhEdit({ repo: normalizeRepo(next.repo), token: '' }); setNote('Sincronização salva. Use "Sincronizar agora" para testar.') } catch { setNote('Não foi possível salvar.') }
+  }
+  async function syncNow() { if (!registry) return; setNote('Sincronizando…'); setNote((await autoSync(registry, legacy, blocked)).trim() || 'Configure o repositório e o token.') }
   async function saveSite() {
     const url = normalizeSiteUrl(siteInput)
     if (siteInput.trim() && !url) { setNote('Endereço inválido: use o endereço completo começando com https://'); return }
@@ -89,7 +103,7 @@ export function AccessPanel({ onClose }: { onClose: () => void }) {
   async function commit(nextReg: Registry, nextLegacy: AccessList, msg: string): Promise<boolean> {
     if (saving) return false
     setSaving(true)
-    try { await saveAdmin(nextReg, nextLegacy, blocked); setRegistry(nextReg); setLegacy(nextLegacy); setNote(msg); return true } catch { setNote('Não foi possível salvar. Só o criador da página pode alterar o cadastro.'); return false } finally { setSaving(false) }
+    try { await saveAdmin(nextReg, nextLegacy, blocked); setRegistry(nextReg); setLegacy(nextLegacy); setNote(msg); void autoSync(nextReg, nextLegacy, blocked).then((s) => { if (s) setNote(msg + s) }); return true } catch { setNote('Não foi possível salvar. Só o criador da página pode alterar o cadastro.'); return false } finally { setSaving(false) }
   }
 
   async function toggleBlock() {
@@ -99,7 +113,9 @@ export function AccessPanel({ onClose }: { onClose: () => void }) {
     setSaving(true)
     try {
       await saveAdmin(registry, legacy, next); setBlocked(next)
+      const sync = await autoSync(registry, legacy, next)
       setNote(next ? `Acesso bloqueado para todos. Na versão do GitHub, baixe o novo ${STATIC_LIST_FILE} e envie ao GitHub para bloquear lá também.` : `Acesso liberado de novo para os cadastrados. No GitHub, envie o novo ${STATIC_LIST_FILE}.`)
+      if (sync) setNote((n) => `${n}${sync}`)
     } catch { setNote('Não foi possível salvar. Só o criador da página pode alterar o acesso.') } finally { setSaving(false) }
   }
 
@@ -197,12 +213,20 @@ export function AccessPanel({ onClose }: { onClose: () => void }) {
         <ol>
           <li>No GitHub, envie o arquivo do sistema como <code>index.html</code> e o arquivo de acessos abaixo como <code>{STATIC_LIST_FILE}</code>, na mesma pasta.</li>
           <li>Cole aqui o endereço do site (Settings → Pages) e salve: os convites passam a usar esse endereço.</li>
-          <li>Sempre que incluir, remover ou mudar alguém, baixe o <code>{STATIC_LIST_FILE}</code> de novo e substitua no GitHub. Cadastre você também, com acesso completo.</li>
+          <li>Cadastre você também, com acesso completo. Para não baixar o <code>{STATIC_LIST_FILE}</code> a cada mudança, configure a atualização automática abaixo.</li>
         </ol>
         <div className="access-toolbar">
           <input type="url" className="access-filter" value={siteInput} placeholder="https://seu-usuario.github.io/painel-fiscalizacao/" onChange={(e) => setSiteInput(e.target.value)} />
           <button type="button" className="ghost-button" onClick={() => void saveSite()}>Salvar endereço</button>
           <button type="button" className="secondary-button" disabled={!registry} onClick={() => void downloadList()}>Baixar {STATIC_LIST_FILE}</button>
+        </div>
+        <h4 className="access-sub">Atualizar o {STATIC_LIST_FILE} no GitHub automaticamente</h4>
+        <p style={{ fontSize: 13 }}>Crie no GitHub um token só para este repositório (Settings → Developer settings → Fine-grained tokens → Repository access: só este repositório; Permissions → Contents: Read and write). Cole aqui uma vez: a cada cadastro, troca de código ou bloqueio, o arquivo é atualizado sozinho. O token fica guardado onde só você lê.</p>
+        <div className="access-toolbar">
+          <input className="access-filter" value={ghEdit.repo} placeholder="dono/repositório" onChange={(e) => setGhEdit({ ...ghEdit, repo: e.target.value })} />
+          <input type="password" autoComplete="off" className="access-filter" value={ghEdit.token} placeholder={gh.token ? 'Token salvo (cole outro para trocar)' : 'Token do GitHub'} onChange={(e) => setGhEdit({ ...ghEdit, token: e.target.value })} />
+          <button type="button" className="ghost-button" onClick={() => void saveGh()}>Salvar</button>
+          <button type="button" className="secondary-button" disabled={!registry || !gh.token} onClick={() => void syncNow()}>Sincronizar agora</button>
         </div>
       </details>
 

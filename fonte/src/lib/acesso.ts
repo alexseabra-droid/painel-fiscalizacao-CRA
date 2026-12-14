@@ -291,6 +291,42 @@ export async function saveGithubUrl(url: string): Promise<void> {
   const db = await useDb(); if (!db) throw new Error('unavailable')
   await db.doc(CONFIG_DOC).set({ githubUrl: url })
 }
+/** Sincronização automática do acesso.json no GitHub: token só do dono, restrito a um repositório (doc cadastro/github, leitura e escrita só do dono). */
+export const GITHUB_DOC = 'cadastro/github'
+export type GithubSync = { repo: string; token: string }
+export const normalizeRepo = (v: string) => v.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '')
+export async function loadGithubSync(): Promise<GithubSync> {
+  const db = await useDb(); if (!db) return { repo: '', token: '' }
+  try { const snap = await db.doc(GITHUB_DOC).get(); const d = (snap.exists ? snap.data() : {}) as { repo?: unknown; token?: unknown } | undefined; return { repo: typeof d?.repo === 'string' ? d.repo : '', token: typeof d?.token === 'string' ? d.token : '' } } catch { return { repo: '', token: '' } }
+}
+export async function saveGithubSync(g: GithubSync): Promise<void> {
+  const db = await useDb(); if (!db) throw new Error('unavailable')
+  await db.doc(GITHUB_DOC).set({ repo: normalizeRepo(g.repo), token: g.token.trim() })
+}
+const toBase64 = (text: string) => { const bytes = new TextEncoder().encode(text); let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b) }); return btoa(bin) }
+/** Grava o acesso.json no repositório (só se mudou). Devolve mensagem curta; nunca lança. */
+export async function pushStaticList(pub: PublicList, g: GithubSync, doFetch: typeof fetch = (...a) => fetch(...a)): Promise<{ ok: boolean; changed: boolean; message: string }> {
+  const repo = normalizeRepo(g.repo)
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !g.token.trim()) return { ok: false, changed: false, message: 'Informe o repositório (dono/nome) e o token.' }
+  const url = `https://api.github.com/repos/${repo}/contents/${STATIC_LIST_FILE}`
+  const headers = { Authorization: `Bearer ${g.token.trim()}`, Accept: 'application/vnd.github+json' }
+  try {
+    let sha: string | undefined
+    const cur = await doFetch(url, { headers, cache: 'no-store' })
+    if (cur.status === 401 || cur.status === 403) return { ok: false, changed: false, message: 'O GitHub recusou o token (sem permissão ou vencido).' }
+    if (cur.ok) {
+      const j = (await cur.json()) as { sha?: string; content?: string }
+      sha = j.sha
+      try {
+        const old = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob((j.content || '').replace(/\s/g, '')), (c) => c.charCodeAt(0)))) as { codes?: AccessList; bloqueado?: boolean }
+        if (JSON.stringify(old.codes || {}) === JSON.stringify(pub.bloqueado ? {} : pub.codes) && Boolean(old.bloqueado) === Boolean(pub.bloqueado)) return { ok: true, changed: false, message: 'O GitHub já estava atualizado.' }
+      } catch { /* conteúdo ilegível: grava de novo */ }
+    } else if (cur.status !== 404) return { ok: false, changed: false, message: `O GitHub respondeu ${cur.status}.` }
+    const put = await doFetch(url, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Atualiza acesso.json (painel)', content: toBase64(staticListJson(pub)), ...(sha ? { sha } : {}) }) })
+    if (!put.ok) return { ok: false, changed: false, message: put.status === 401 || put.status === 403 || put.status === 404 ? 'O token não tem permissão de escrita neste repositório.' : `O GitHub respondeu ${put.status}.` }
+    return { ok: true, changed: true, message: 'acesso.json atualizado no GitHub (o site leva cerca de 1 minuto para refletir).' }
+  } catch { return { ok: false, changed: false, message: 'Não consegui falar com o GitHub a partir desta página. Use "Baixar acesso.json".' } }
+}
 export function normalizeSiteUrl(v: string): string {
   const t = v.trim()
   if (!t) return ''
