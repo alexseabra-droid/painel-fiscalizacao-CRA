@@ -1,5 +1,5 @@
 import { IA_NAME, META_REFERENCE_DATE, META_RULES, META_YEAR, OFICIO_PROJECTION_DATE, TARGET_PERCENT } from '../lib/config'
-import { computeChecks } from '../lib/checks'
+import { computeChecks, computeQualidade } from '../lib/checks'
 import type { ProcessingResult } from '../lib/processData'
 
 const fmt = (d: Date) => d.toLocaleDateString('pt-BR')
@@ -7,9 +7,11 @@ const fmt = (d: Date) => d.toLocaleDateString('pt-BR')
 /** Banner vermelho: aparece em qualquer aba só quando alguma verificação falha. */
 export function ChecksBanner({ result }: { result: ProcessingResult }) {
   const failed = computeChecks(result).filter((c) => (META_RULES || c.id === 'ativos' || c.id === 'fases') && !c.ok)
-  if (!failed.length) return null
-  return <div role="alert" style={{ background: '#fdecea', border: '1px solid #d92d20', color: '#912018', borderRadius: 10, padding: '10px 14px', margin: '10px 0', fontSize: 13 }}>
-    <strong>Atenção: {failed.length} verificação(ões) de cálculo não fecham.</strong> {failed.map((c) => c.label).join(' · ')}. Veja “Critérios e conferência”.</div>
+  const qual = computeQualidade(result)
+  const aviso = qual.length ? <div role="status" style={{ background: '#fff7e6', border: '1px solid #e6a700', color: '#7a4b00', borderRadius: 10, padding: '10px 14px', margin: '10px 0', fontSize: 13 }}><strong>Qualidade da base:</strong> {qual.join(' • ')}.</div> : null
+  if (!failed.length) return aviso
+  return <><div role="alert" style={{ background: '#fdecea', border: '1px solid #d92d20', color: '#912018', borderRadius: 10, padding: '10px 14px', margin: '10px 0', fontSize: 13 }}>
+    <strong>Atenção: {failed.length} verificação(ões) de cálculo não fecham.</strong> {failed.map((c) => c.label).join(' · ')}. Veja “Critérios e conferência”.</div>{aviso}</>
 }
 
 export function Criterios({ result }: { result: ProcessingResult }) {

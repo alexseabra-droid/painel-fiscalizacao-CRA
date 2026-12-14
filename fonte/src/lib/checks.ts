@@ -42,3 +42,15 @@ export function computeChecks(result: ProcessingResult | null): Check[] {
   add('fases', 'Soma de todas as fases ativas do painel por fase = ativos', byPhase === phaseActive, `fases ${n(byPhase)} · ativos ${n(phaseActive)}`)
   return checks
 }
+
+/** Qualidade dos dados carregados (pedido de 14/12/2026): avisos sobre a planilha, não erros de cálculo. Não muda nenhum número. */
+export function computeQualidade(result: ProcessingResult | null): string[] {
+  if (!result) return []
+  const n = (v: number) => v.toLocaleString('pt-BR')
+  const out: string[] = []
+  const semFiscal = result.processRecords.filter((r) => !r.fiscal || r.fiscal === 'Não informado')
+  if (semFiscal.length) out.push(`${n(semFiscal.length)} processo(s) sem fiscal na planilha de andamentos (aparecem como "Não informado" e ficam fora das metas dos fiscais)`)
+  const semData = result.processRecords.filter((r) => !r.firstDate)
+  if (semData.length) out.push(`${n(semData.length)} processo(s) sem data de andamento (não entram em abertos por mês, estoque nem metas)`)
+  return out
+}
