@@ -50,7 +50,7 @@ export async function clearBases(): Promise<void> {
 
 /** Guarda também as linhas JÁ LIDAS das planilhas: ao reabrir a página não é preciso ler o Excel de novo (era o que demorava).
  *  Aumente PARSE_CACHE_VERSION sempre que mudar a leitura das planilhas (processData.parseFile / loadFiles). */
-const PARSED_KEY = 'parsed', PARSE_CACHE_VERSION = 2
+const PARSED_KEY = 'parsed', PARSE_CACHE_VERSION = 3
 type ParsedCache = { sig: string; names: string[]; parsed: unknown; errors: string[] }
 const sigOf = (files: File[]) => PARSE_CACHE_VERSION + '|' + files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).sort().join('|')
 export async function saveParsedCache(files: File[], outcome: { files: File[]; parsed: unknown; errors: string[] }): Promise<void> {

@@ -1,6 +1,6 @@
 import { normText } from './city'
 import { MOTIVE_GROUPS, motiveGroup, type MotiveGroup } from './executiveReport'
-import { AI_NUMBER_PREFIX, classifyStage, isArStatus, mergeMotive, motiveFor, type RawRow } from './processData'
+import { AI_NUMBER_PREFIX, MULTA_PREFIX, classifyStage, isArStatus, mergeMotive, motiveFor, type RawRow } from './processData'
 
 /**
  * Multas: todo processo com Auto de Infração (andamento "FISC - AI - ...") tem multa. A base traz só andamentos, nunca o valor. O que dá para saber vem dos andamentos:
@@ -24,6 +24,8 @@ export type MultaRecord = {
   aiNumber?: string
   /** Texto do motivo como está na base (ex.: "FALTA DE ADMINISTRADOR RESPONSÁVEL TÉCNICO"), sem a junção de variações usada nos quadros. */
   motiveRaw?: string
+  /** Valor da multa informado pela base (coluna Multa do Prospecta). */
+  multaTxt?: string
   paid: Date | null
   canceled: Date | null
   /** Datas em que apareceu algo "em dobro" (AI em dobro ou ofício de multa em dobro). */
@@ -77,7 +79,7 @@ export function computeMultas(rows: RawRow[], extras: Record<string, string[]> =
     const lastRow = nonAr[nonAr.length - 1] || sorted[sorted.length - 1]
     const informed = (t: unknown) => { const v = String(t ?? '').trim(); return v && !/^n[aã]o (informado|identificado)/i.test(v) ? v : '' }
     const motiveRaw = sorted.map((row) => informed(row.motivoFiscalizacao)).find(Boolean) || (extras[number] || []).map(informed).find(Boolean) || undefined
-    records.push({ motiveRaw, aiNumber: extras[AI_NUMBER_PREFIX + number]?.[0] || undefined, phase: classifyStage(lastRow.andamento), lastStatus: lastRow.andamento, lastDate: lastRow.dataAndamento, number, fiscal, group: (ai.length && aiGroup(ai[0].what)) || motiveGroup(motive), motive, inspected: first.nomeFiscalizado || '', cnpj: String(first.numeroCNPJ ?? '').replace(/\D/g, ''), ai, paid: hasPaid ? paid : null, canceled: hasCanceled ? canceled : null, doubled, regularized })
+    records.push({ motiveRaw, multaTxt: extras[MULTA_PREFIX + number]?.[0] || undefined, aiNumber: extras[AI_NUMBER_PREFIX + number]?.[0] || undefined, phase: classifyStage(lastRow.andamento), lastStatus: lastRow.andamento, lastDate: lastRow.dataAndamento, number, fiscal, group: (ai.length && aiGroup(ai[0].what)) || motiveGroup(motive), motive, inspected: first.nomeFiscalizado || '', cnpj: String(first.numeroCNPJ ?? '').replace(/\D/g, ''), ai, paid: hasPaid ? paid : null, canceled: hasCanceled ? canceled : null, doubled, regularized })
   }
   records.sort((a, b) => a.fiscal.localeCompare(b.fiscal, 'pt-BR') || a.number.localeCompare(b.number))
   return summarizeMultas(records)

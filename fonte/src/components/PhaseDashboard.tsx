@@ -1,4 +1,5 @@
 import { ALL_AI, ProcessFilters } from '../lib/filters'
+import { L } from '../lib/config'
 import { FiscalReport, Phase } from '../lib/processData'
 
 type Props = { activeReports: FiscalReport[]; onPick?: (patch: Partial<ProcessFilters>) => void }
@@ -22,7 +23,7 @@ export function PhaseDashboard({ activeReports, onPick }: Props) {
   const totals = COLUMNS.map((col) => activeReports.reduce((sum, report) => sum + count(report, col.phases), 0))
   const grand = totals.reduce((a, b) => a + b, 0)
   return <div className="fiscal-dashboard phase-dashboard"><div className="section-heading compact"><div><p className="eyebrow">DASHBOARD DE FASES</p><h3>Processos por fase atual</h3><p>Visão das categorias operacionais por fiscal, com o total de cada coluna. Clique num número para filtrar a tabela.</p></div><span className="target-badge">FASES ATIVAS</span></div>
-    <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>Fiscal</th>{COLUMNS.map((col) => <th key={col.label}>{col.label}</th>)}<th>Total</th></tr></thead><tbody>
+    <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>{L('Fiscal')}</th>{COLUMNS.map((col) => <th key={col.label}>{col.label}</th>)}<th>Total</th></tr></thead><tbody>
       {activeReports.map((report) => { const cells = COLUMNS.map((col) => count(report, col.phases)); return <tr key={`phase-${report.fiscal}`}>
         <td><strong style={{ cursor: 'pointer', textDecoration: 'underline dotted' }} title="Filtrar a tabela por este fiscal" onClick={() => onPick?.({ fiscal: report.fiscal })}>{report.fiscal}</strong><small>quantidade de processos na fase atual</small></td>
         {COLUMNS.map((col, i) => <td key={col.label} className="dashboard-number" style={col.filter ? { cursor: 'pointer' } : undefined} title={col.filter ? 'Filtrar a tabela por fiscal e fase' : undefined} onClick={col.filter ? () => onPick?.({ fiscal: report.fiscal, phase: col.filter }) : undefined}>{fmt(cells[i])}</td>)}

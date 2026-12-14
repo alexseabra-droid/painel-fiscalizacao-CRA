@@ -13,7 +13,7 @@ import type { MultaRecord } from './multas'
 
 export type CobrancaRow = {
   number: string; fiscal: string; grupo: string; motive: string; inspected: string; cnpj: string; aiNumber: string; aiDateTxt: string
-  aiDate: Date | null; aiWhat: string; notificadoEm: Date | null
+  aiDate: Date | null; aiWhat: string; notificadoEm: Date | null; multaTxt?: string
   situacao: string; pagamentos: number; valorPago: number; ultimoPagamento: string
 }
 export type ListaCobranca = { encaminhar: CobrancaRow[]; conferir: CobrancaRow[]; jaPagos: CobrancaRow[]; semRecebimentos: boolean }
@@ -33,7 +33,7 @@ export function computeListaCobranca(records: MultaRecord[], payments: Payment[]
     const sortedAi = r.ai.filter((a) => a.date).sort((a, b) => a.date!.getTime() - b.date!.getTime())
     // um AI: a data do 1º AI; mais de um: todas as datas (quem cobra escolhe na tela qual AI vale)
     const aiDates = (aiNums.length > 1 ? sortedAi.map((a) => a.date!.toLocaleDateString('pt-BR')) : sortedAi.slice(0, 1).map((a) => a.date!.toLocaleDateString('pt-BR'))).join('; ')
-    const base: CobrancaRow = { number: r.number, fiscal: r.fiscal, grupo: groupLabel(r.group), motive: r.motiveRaw || r.motive, inspected: r.inspected, cnpj: r.cnpj, aiNumber: aiNums.join('; '), aiDateTxt: aiDates, aiDate: first?.date || null, aiWhat: first?.what || '', notificadoEm: r.lastDate,
+    const base: CobrancaRow = { multaTxt: r.multaTxt, number: r.number, fiscal: r.fiscal, grupo: groupLabel(r.group), motive: r.motiveRaw || r.motive, inspected: r.inspected, cnpj: r.cnpj, aiNumber: aiNums.join('; '), aiDateTxt: aiDates, aiDate: first?.date || null, aiWhat: first?.what || '', notificadoEm: r.lastDate,
       situacao: '', pagamentos: pays.length, valorPago: Math.round(pays.reduce((s, p) => s + p.valor, 0) * 100) / 100, ultimoPagamento: pays.length ? pays[pays.length - 1].date.split('-').reverse().join('/') : '' }
     if (r.paid) { out.jaPagos.push({ ...base, situacao: 'Multa paga (andamento MULTA PAGA no processo)' }); continue }
     if (!pays.length) { out.encaminhar.push({ ...base, situacao: out.semRecebimentos ? 'Relatório de recebimentos não carregado: conferir no SISCAF' : 'Nenhum pagamento de multa localizado' }); continue }

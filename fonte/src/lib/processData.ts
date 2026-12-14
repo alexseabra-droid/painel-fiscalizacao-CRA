@@ -198,6 +198,9 @@ export type ProcessingResult = {
 export const IA_SUBJECT_KEY = '#assunto-projeto-ia'
 /** Número do Auto de Infração lido da planilha (Relação, Informações ou planilha única), guardado em `extras` por processo: chave AI_NUMBER_PREFIX + nº do processo. */
 export const AI_NUMBER_PREFIX = '#ai-numero:'
+/** Valor da multa lido da planilha (coluna "Multa" do Prospecta), por processo: chave MULTA_PREFIX + nº do processo. */
+export const MULTA_PREFIX = '#multa:'
+const MULTA_ALIASES = ['multa', 'valordamulta', 'valormulta', 'valordamultaaplicada']
 const AI_NUMBER_ALIASES = ['numeroultimoautoinfracao', 'numerodoautodeinfracao', 'ndoautodeinfracao', 'numeroautoinfracao', 'numeroautodeinfracao', 'nautoinfracao', 'numeroai', 'nai']
 export const SUBJECT_READ_KEY = '#assunto-lido'
 export const isProjetoIASubject = (value: unknown) => /\bPROJETO\s*[-–]?\s*I\.?A\b/i.test(String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
@@ -407,7 +410,8 @@ export async function parseFile(file: File): Promise<ParseResult> {
       phase: findColumn(headers, aliasMap.phase),
       created: findColumn(headers, aliasMap.created),
       lastDate: findColumn(headers, aliasMap.lastDate),
-      aiNumber: findColumn(headers, AI_NUMBER_ALIASES)
+      aiNumber: findColumn(headers, AI_NUMBER_ALIASES),
+      multa: findColumn(headers, MULTA_ALIASES)
     }
     // Base resumida: número do processo e fase atual, sem a coluna de andamento. Vira dois andamentos por processo (abertura e fase atual).
     // Só para outros regionais: o CRA-BA usa a base de andamentos do Implanta.
@@ -438,6 +442,8 @@ export async function parseFile(file: File): Promise<ParseResult> {
         const cnt = (t: string) => (t.match(/\d+\/\d{4}/g) || []).length, k = AI_NUMBER_PREFIX + processNumber
         if (!extraMotives[k] || cnt(aiNumber) >= cnt(extraMotives[k][0])) extraMotives[k] = [aiNumber]
       }
+      const multaTxt = columns.multa ? normalizeText(row[columns.multa]) : ''
+      if (multaTxt) extraMotives[MULTA_PREFIX + processNumber] = [multaTxt]
       if (columns.subject && isProjetoIASubject(row[columns.subject])) extraMotives[IA_SUBJECT_KEY] = uniqueText([...(extraMotives[IA_SUBJECT_KEY] || []), processNumber])
       if (!hasEventShape) return
       if (snapshot) {

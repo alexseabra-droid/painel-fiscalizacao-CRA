@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { META_YEAR } from '../lib/config'
+import { META_YEAR, L } from '../lib/config'
 import { computeTempoFechamento, type TempoStats } from '../lib/tempoFechamento'
 import type { ProcessingResult } from '../lib/processData'
 
@@ -33,7 +33,7 @@ export function TempoFechamento({ result }: { result: ProcessingResult }) {
     <div className="fiscal-dashboard-table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
       <thead>
         <tr><th style={th} /><th style={th} colSpan={3}>Ano de {META_YEAR} (todos os fechados)</th><th style={{ ...th, ...sep }} colSpan={3}>Fechados a partir de {label}</th></tr>
-        <tr><th style={{ ...th, textAlign: 'left' }}>Fiscal</th><th style={th}>Fechados</th><th style={th}>Média</th><th style={th}>Mediana</th><th style={{ ...th, ...sep }}>Fechados</th><th style={th}>Média</th><th style={th}>Mediana</th></tr></thead>
+        <tr><th style={{ ...th, textAlign: 'left' }}>{L('Fiscal')}</th><th style={th}>Fechados</th><th style={th}>Média</th><th style={th}>Mediana</th><th style={{ ...th, ...sep }}>Fechados</th><th style={th}>Média</th><th style={th}>Mediana</th></tr></thead>
       <tbody>
         {d.rows.map((r) => <tr key={r.fiscal} style={r.ia ? { color: '#5c6b7a' } : undefined}><td style={{ ...td, textAlign: 'left' }}><strong>{first(r.fiscal)}</strong>{r.ia && <span style={{ fontSize: 12 }}> (Projeto IA)</span>}</td><Cells s={r.year} /><Cells s={r.since} base={r.year} left /></tr>)}
         <tr style={{ fontWeight: 700, background: '#f4f7fb' }}><td style={{ ...td, textAlign: 'left' }}>{d.total.fiscal}</td><Cells s={d.total.year} /><Cells s={d.total.since} base={d.total.year} left /></tr>

@@ -29,7 +29,7 @@ const dBR = (d: Date | null) => (d ? d.toLocaleDateString('pt-BR') : '')
 export function aplicarAjustes(rows: CobrancaRow[], ajustes: Record<string, Ajuste> = loadAjustes()): LinhaComunicado[] {
   return rows.map((r) => {
     const a = ajustes[r.number] || {}
-    const ai = (a.ai ?? r.aiNumber).trim(), emissao = (a.emissao ?? r.aiDateTxt).trim(), valor = parseValor(a.valor), venc = (a.venc || '').trim()
+    const ai = (a.ai ?? r.aiNumber).trim(), emissao = (a.emissao ?? r.aiDateTxt).trim(), valor = parseValor(a.valor ?? r.multaTxt), venc = (a.venc || '').trim()
     const pend: string[] = []
     if (!ai) pend.push('Nº do Auto de Infração')
     else if ((ai.match(/\d+\/\d{4}/g) || []).length > 1) pend.push('mais de um Auto de Infração: informe o que será cobrado')

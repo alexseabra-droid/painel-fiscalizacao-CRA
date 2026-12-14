@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { L } from '../lib/config'
 import { computeOndeEsta, type LocalResumo } from '../lib/ondeEsta'
 import type { RawRow } from '../lib/processData'
 
@@ -33,7 +34,7 @@ function Lista({ l, onOpenProcess }: { l: LocalResumo; onOpenProcess: (number: s
   return <details open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} style={{ marginBottom: 12 }}>
     <summary style={{ cursor: 'pointer', fontWeight: 700 }}>{l.label}: lista ({n(l.total)}), do mais antigo ao mais recente</summary>
     {open && <div className="fiscal-dashboard-table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
-      <thead><tr><th style={th}>Processo</th><th style={th}>Fiscal</th><th style={th}>Fiscalizado</th><th style={th}>Desde</th><th style={{ ...th, textAlign: 'right' }}>Dias</th><th style={th}>Último andamento</th></tr></thead>
+      <thead><tr><th style={th}>{L('Processo')}</th><th style={th}>{L('Fiscal')}</th><th style={th}>{L('Fiscalizado')}</th><th style={th}>Desde</th><th style={{ ...th, textAlign: 'right' }}>Dias</th><th style={th}>Último andamento</th></tr></thead>
       <tbody>{l.list.map((p) => <tr key={p.number}>
         <td style={td}><button type="button" className="ghost-button" style={{ padding: 0 }} onClick={() => onOpenProcess(p.number)} title="Abrir na aba Processos">{p.number}</button></td>
         <td style={td}>{first(p.fiscal)}</td><td style={td}>{p.inspected}</td><td style={td}>{dt(p.since)}</td>

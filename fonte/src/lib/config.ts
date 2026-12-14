@@ -71,6 +71,9 @@ export const REGIONAL: Regional = loadRegional()
 export const deckFooter = (asOf: Date = new Date()) => [REGIONAL.sigla, REGIONAL.diretoria, 'Coordenação de Fiscalização', `posição em ${asOf.toLocaleDateString('pt-BR')}`].filter(Boolean).join(' - ')
 /** Fonte na última lâmina de cada apresentação. */
 export const sourceNote = (when: Date | string = new Date()) => `Fonte: relatórios do Siscaf/Sisdoc - consultados em ${typeof when === 'string' ? when : when.toLocaleDateString('pt-BR')}`
+/** Nomenclatura dos outros regionais: segue as colunas do relatório do Prospecta (Processo SEI, Razão Social, Enquadramento, Fiscal Gerador, Fase do Processo, Multa). O CRA-BA mantém os nomes do Implanta. */
+const TERMOS_PROSPECTA: Record<string, string> = { Processo: 'Processo SEI', Fiscal: 'Fiscal Gerador', Fiscalizado: 'Razão Social', Motivo: 'Enquadramento', 'Fase atual': 'Fase do Processo', 'Valor da multa': 'Multa' }
+export const L = (termo: string) => (REGIONAL.uf === 'BA' ? termo : TERMOS_PROSPECTA[termo] || termo)
 export const IS_DEFAULT_REGIONAL = REGIONAL === REGIONAL_DEFAULT
 /** Regras de meta do CRA-BA (70% do estoque de 30/09, metas por fiscal, fluxo do estoque). Outros regionais: só o que a planilha tem e as metas carregadas. */
 export const META_RULES = REGIONAL.uf === 'BA'

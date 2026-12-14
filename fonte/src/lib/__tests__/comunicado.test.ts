@@ -38,3 +38,12 @@ describe('Comunicado ao Financeiro', () => {
     expect(comunicadoDoc(rows, { de: 'X', deCargo: 'Y', para: 'Z', paraCargo: 'W', registro: '' }, false).text).not.toMatch(/COMUNICAÇÃO INTERNA/)
   })
 })
+
+import { aplicarAjustes as _aj } from '../comunicado'
+describe('valor da multa vindo da base (Prospecta)', () => {
+  it('preenche o valor e o ajuste digitado prevalece', () => {
+    const r: any = { number: '1/2026', aiNumber: '1/2026', aiDateTxt: '01/01/2026', cnpj: '1', inspected: 'X', motive: 'm', multaTxt: '1.234,50' }
+    expect(_aj([r], {})[0].valor).toBe(1234.5)
+    expect(_aj([r], { '1/2026': { valor: '900' } })[0].valor).toBe(900)
+  })
+})

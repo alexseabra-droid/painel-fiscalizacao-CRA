@@ -1,6 +1,6 @@
 import { computeStatusDashboardRows } from '../lib/dashboards'
 import { useMemo } from 'react'
-import { IA_NAME, META_RULES, META_YEAR, TARGET_PERCENT } from '../lib/config'
+import { IA_NAME, META_RULES, META_YEAR, TARGET_PERCENT, L } from '../lib/config'
 import { formatPercent } from '../lib/format'
 import { MetaProgress as Progress } from './MetaProgress'
 import { OficioNote, TrendCell } from './FiscalGoalEvolution'
@@ -33,7 +33,7 @@ function PortfolioOverview({ result, onPick }: { result: ProcessingResult; onPic
     <div className="section-heading compact"><div><p className="eyebrow">VISÃO DO GESTOR</p><h3>Carteira por fiscal {period.label && <span style={{ fontSize: '0.8em', fontWeight: 600, color: '#1f5fa8' }}>• {period.label}</span>}</h3>
       <p>Período: <strong>{period.label || 'sem processos'}</strong> (ano no número do processo){period.asOf && <> • situação em <strong>{period.asOf}</strong></>}. Para outro período, use “Ano dos processos” acima. Processos da planilha carregada. Finalizado: arquivado, notificação de débito ou recurso. Clique em um fiscal para ver seus processos.</p></div></div>
     <div className="fiscal-dashboard-table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
-      <thead><tr><th style={{ ...th, textAlign: 'left' }}>Fiscal</th><th style={th}>Ativos</th><th style={th}>Finalizados</th><th style={th}>Total</th><th style={th}>% finalizado</th></tr></thead>
+      <thead><tr><th style={{ ...th, textAlign: 'left' }}>{L('Fiscal')}</th><th style={th}>Ativos</th><th style={th}>Finalizados</th><th style={th}>Total</th><th style={th}>% finalizado</th></tr></thead>
       <tbody>
         {rows.map((r) => <tr key={r.fiscal} style={{ cursor: 'pointer' }} onClick={() => onPick({ fiscal: r.fiscal, view: 'Ativos' } as Partial<ProcessFilters>)} title="Filtrar processos deste fiscal">
           <td style={{ ...td, textAlign: 'left' }}><strong>{first(r.fiscal)}</strong></td><td style={td}>{n(r.active)}</td><td style={td}>{n(r.finalized)}</td><td style={td}>{n(r.total)}</td><td style={td}>{formatPercent(r.total ? r.finalized / r.total : 0)}</td></tr>)}
@@ -64,7 +64,7 @@ function MetaOverview({ result, onPick }: { result: ProcessingResult; onPick: (p
       <p>Meta de {pct}% dos processos abertos em {META_YEAR} (número do processo do ano), sem Projeto IA. Feitos: processos desse grupo arquivados, em notificação de débito ou com recurso enviado ao CFA. Clique em um fiscal para ver os processos dele abertos no ano.</p></div></div>
     <ul style={{ margin: '0 0 14px', paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>{reading.map((line) => <li key={line}>{line}</li>)}</ul>
     <div className="fiscal-dashboard-table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
-      <thead><tr><th style={{ ...th, textAlign: 'left' }}>Fiscal</th><th style={th}>Ativos</th><th style={th}>Abertos em {META_YEAR}</th><th style={th}>Meta {pct}%</th><th style={th}>Feitos</th><th style={th}>Faltam</th><th style={{ ...th, textAlign: 'left' }}>Andamento da meta</th><th style={{ ...th, textAlign: 'left', background: '#d9f5e3', color: '#0b6b3a' }}>▲ Ofício → Débito até 30/12</th></tr></thead>
+      <thead><tr><th style={{ ...th, textAlign: 'left' }}>{L('Fiscal')}</th><th style={th}>Ativos</th><th style={th}>Abertos em {META_YEAR}</th><th style={th}>Meta {pct}%</th><th style={th}>Feitos</th><th style={th}>Faltam</th><th style={{ ...th, textAlign: 'left' }}>Andamento da meta</th><th style={{ ...th, textAlign: 'left', background: '#d9f5e3', color: '#0b6b3a' }}>▲ Ofício → Débito até 30/12</th></tr></thead>
       <tbody>
         {rows.map((r) => { const m = r.meta; return <tr key={r.fiscal} style={{ cursor: 'pointer' }} onClick={() => onPick({ fiscal: r.fiscal, year: String(META_YEAR) } as Partial<ProcessFilters>)} title="Filtrar processos deste fiscal abertos no ano">
           <td style={{ ...td, textAlign: 'left' }}><strong>{first(r.fiscal)}</strong></td><td style={td}>{n(r.active)}</td>

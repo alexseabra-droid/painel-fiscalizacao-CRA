@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { L } from '../lib/config'
 import { fiscalGoalMatrix } from '../lib/fiscalSectorGoals'
 import { computeSectorGoals } from '../lib/sectorGoals'
 import type { ProcessingResult, RawRow } from '../lib/processData'
@@ -17,7 +18,7 @@ export function FiscalSectorGoals({ rows, extras, result, onOpenProcesses }: { r
       <p>Meta proporcional de cada fiscal (sem o Projeto IA): metas 1, 2 e 3 = meta do setor dividida pelos {m.fiscais} fiscais; meta 4 = mínimo de 70% do que o fiscal abriu nas metas 1, 2 e 3 (feitos = desses, os que chegaram a fase final); meta 7 = 80% do que abriu na meta 1; meta 8 = 80% do que abriu na meta 2. Clique no número para ver os processos.</p>
       {m.naBase < m.fiscais && <p role="status" style={{ margin: '6px 0 0', padding: '8px 12px', borderRadius: 8, background: '#fff4d6', border: '1px solid #e2b93b', fontSize: 13 }}>A base carregada tem {m.naBase === 1 ? 'só 1 fiscal' : `só ${m.naBase} fiscais`} dos {m.fiscais} do setor: cada um aparece com a sua meta individual (a meta do setor continua dividida pelos {m.fiscais}).</p>}</div></div>
     <div className="fiscal-dashboard-table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
-      <thead><tr><th style={{ ...th, textAlign: 'left' }}>Fiscal</th>{m.cols.map((c) => <th key={c.id} style={th}><span style={{ color: '#13315c' }}>{c.label.split(' • ')[0]}</span><br />{c.label.split(' • ')[1]}<br /><span style={{ fontWeight: 400 }}>{c.rule}</span></th>)}</tr></thead>
+      <thead><tr><th style={{ ...th, textAlign: 'left' }}>{L('Fiscal')}</th>{m.cols.map((c) => <th key={c.id} style={th}><span style={{ color: '#13315c' }}>{c.label.split(' • ')[0]}</span><br />{c.label.split(' • ')[1]}<br /><span style={{ fontWeight: 400 }}>{c.rule}</span></th>)}</tr></thead>
       <tbody>
         {m.rows.map((r) => <tr key={r.fiscal}><td style={{ ...td, textAlign: 'left' }}><strong>{first(r.fiscal)}</strong></td>
           {m.cols.map((c) => { const x = r.cells[c.id]

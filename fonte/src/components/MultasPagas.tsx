@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { META_RULES } from '../lib/config'
+import { META_RULES, L } from '../lib/config'
 import * as XLSX from 'xlsx'
 import { FINE_TYPES, generatedPaidInYear, ignoredFineTypes, NO_PROCESS, paidInstallments, PAID_GROUPS, paidByCity, paidByFiscalType, paidByMonth, payers, processCityOf, sampleYears, type CityPaidRow } from '../lib/multasPagas'
 import { computeMultas, GROUP_LABEL, type MultaRecord } from '../lib/multas'
@@ -249,7 +249,7 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
       return <p style={{ fontSize: 13, fontWeight: 700, color: ok ? '#0b7d4e' : '#b42318' }}>{ok ? `✓ Conferido: Parcelamentos (${label}) = Pagamentos (${label}): ${n(pays)} pagamentos (parcelas) e ${brl(val)}.` : `Atenção: Parcelamentos (${n(inst.total.parcels)} parcelas, ${brl(inst.total.value)}) diferem dos Pagamentos (${n(pays)}, ${brl(val)}) em ${label}.`}</p> })()}
     <p style={{ fontSize: 13 }}>Boleto: conta só as parcelas já recebidas (ex.: 3 de 10). Cartão de crédito parcelado: considerado pago; as parcelas que ainda não aparecem no relatório entram em "A creditar no cartão" pela média das parcelas do mesmo parcelamento. Os demais quadros mostram só o valor recebido.</p>
     <h4 style={{ margin: '16px 0 6px' }}>Multas pagas por fiscal e tipo de processo ({label})</h4>
-    <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>Fiscal</th>{MOTIVE_GROUPS.map((g) => <th key={g}>{GROUP_LABEL[g]}</th>)}<th>Total de pagadores</th><th>Valor pago</th></tr></thead><tbody>
+    <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>{L('Fiscal')}</th>{MOTIVE_GROUPS.map((g) => <th key={g}>{GROUP_LABEL[g]}</th>)}<th>Total de pagadores</th><th>Valor pago</th></tr></thead><tbody>
       {byFiscal.fiscals.map((f) => <tr key={f}><td><strong>{f}</strong></td>{MOTIVE_GROUPS.map((g) => <td key={g} className="dashboard-number">{f === NO_PROCESS ? '—' : n(byFiscal.cell(f, g).payers)}</td>)}<td className="dashboard-number"><strong>{n(byFiscal.fiscalTotal(f).payers)}</strong></td><td className="dashboard-number">{brl(byFiscal.fiscalTotal(f).value)}</td></tr>)}
       <tr style={{ fontWeight: 700, background: '#eef3f8' }}><td>Total</td>{MOTIVE_GROUPS.map((g) => <td key={g} className="dashboard-number">{n(byFiscal.groupTotal(g))}</td>)}<td className="dashboard-number">{n(byFiscal.total.payers)}</td><td className="dashboard-number">{brl(byFiscal.total.value)}</td></tr>
     </tbody></table></div>
