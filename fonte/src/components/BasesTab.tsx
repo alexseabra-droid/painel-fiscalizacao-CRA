@@ -116,7 +116,7 @@ export function BasesTab({ files, rows = [], previews, iaSubjectCount, busy, mes
         ['Andamentos dos processos', 'Implanta / SisDoc: relatório de andamentos (fase, datas, prazos, estoque e metas)', main.length > 0],
         ['Relação de Processos', 'Implanta: base complementar com Assunto e Motivo da fiscalização', has(/rela[cç][aã]o.*processo/i)],
         ['Informações de Processos', 'Implanta: base complementar com Assunto, fiscal atual e nº do AI', has(/informa[cç][oõ]es.*processo/i)],
-        ['Relatório de Recebimentos Sintético', 'SISCAF: multas pagas e Inadimplência PJ', sources.length > 0],
+        ['Relatório de Recebimentos Analítico', 'SISCAF: multas pagas e Inadimplência PJ', sources.length > 0],
         ['Relação de profissionais e empresas', 'SISCAF: PJ registradas (aba Registro PJ e regularizados)', Boolean(registros)]]
       const falta = items.filter((i) => !i[2]).length
       return <section className="bases-group"><h4>Bases a carregar <b>{items.length - falta} de {items.length}</b></h4>
