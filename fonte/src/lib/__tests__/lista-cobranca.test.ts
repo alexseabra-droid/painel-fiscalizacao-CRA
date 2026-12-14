@@ -41,3 +41,15 @@ describe('lista para o Financeiro', () => {
     }
   })
 })
+
+import { conferirNumeros } from '../listaCobranca'
+describe('conferir pagamentos de um Comunicado', () => {
+  it('diz se houve pagamento: andamento, relatório (quitado/parcial), cancelada, não encontrado', () => {
+    const recs = [rec('1/2026', '11'), rec('2/2026', '22'), rec('3/2026', '33'), rec('4/2026', '44', { paid: new Date(2026, 6, 1) }), rec('5/2026', '55', { canceled: new Date(2026, 6, 1) }), rec('6/2026', '66')]
+    const pays = [pay('22', '2026-05-10', { parcela: '3/10', valor: 50 }), pay('33', '2026-05-10', { valor: 1175.9 }), pay('66', '2026-01-10')]
+    const r = Object.fromEntries(conferirNumeros(['1/2026', '2/2026', '3/2026', '4/2026', '5/2026', '6/2026', '9/2026'], recs, pays).map((x) => [x.number, x]))
+    expect(r['1/2026'].status).toBe('nao-pago'); expect(r['2/2026'].status).toBe('parcial'); expect(r['3/2026'].status).toBe('pago'); expect(r['3/2026'].valorPago).toBe(1175.9); expect(r['3/2026'].ultimoPagamento).toBe('10/05/2026')
+    expect(r['4/2026'].status).toBe('pago'); expect(r['5/2026'].status).toBe('cancelada'); expect(r['6/2026'].status).toBe('nao-pago') // pagamento antes do AI não conta
+    expect(r['9/2026'].status).toBe('nao-encontrado'); expect(r['1/2026'].naLista).toBe(true); expect(r['3/2026'].naLista).toBe(false)
+  })
+})

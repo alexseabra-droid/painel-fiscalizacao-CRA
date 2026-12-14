@@ -55,3 +55,22 @@ export const conferenciaAoa = (rows: CobrancaRow[]) => [
   ['Nº do PAF', 'Fiscal', 'Tipo', 'Notificação de Débito (último andamento)', 'Situação', 'Pagamentos de multa localizados', 'Valor pago (R$)', 'Último pagamento', 'Checado por', 'Data da checagem', 'Observação'],
   ...rows.map((r) => [r.number, r.fiscal, r.grupo, dBR(r.notificadoEm), r.situacao, r.pagamentos, r.valorPago, r.ultimoPagamento, '', '', ''])]
 const fmtDoc = (d: string) => d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : d
+
+export type ConferenciaRow = { number: string; inspected: string; cnpj: string; phase: string; status: 'pago' | 'parcial' | 'nao-pago' | 'cancelada' | 'nao-encontrado'; texto: string; pagamentos: number; valorPago: number; ultimoPagamento: string; formas: string; naLista: boolean }
+/** Conferência de um Comunicado já enviado: para cada processo, houve pagamento de multa (andamento "MULTA PAGA" ou relatório de recebimentos, por CNPJ/CPF depois do 1º AI) ou não. */
+export function conferirNumeros(numbers: string[], records: MultaRecord[], payments: Payment[]): ConferenciaRow[] {
+  const by = new Map(records.map((r) => [r.number, r])), noRel = payments.length === 0
+  const lista = new Set([...computeListaCobranca(records, payments).encaminhar, ...computeListaCobranca(records, payments).conferir].map((r) => r.number))
+  return numbers.map((number) => {
+    const r = by.get(number)
+    if (!r) return { number, inspected: '', cnpj: '', phase: '', status: 'nao-encontrado' as const, texto: 'Processo não encontrado nas bases (ou sem Auto de Infração)', pagamentos: 0, valorPago: 0, ultimoPagamento: '', formas: '', naLista: false }
+    const first = r.ai.filter((a) => a.date).sort((a, b) => a.date!.getTime() - b.date!.getTime())[0], from = first?.date ? iso(first.date) : ''
+    const pays = payments.filter((p) => isMulta(p) && p.cnpj && p.cnpj === r.cnpj && (!from || p.date >= from)).sort((a, b) => a.date.localeCompare(b.date))
+    const common = { number, inspected: r.inspected, cnpj: r.cnpj, phase: r.phase, pagamentos: pays.length, valorPago: Math.round(pays.reduce((s, p) => s + p.valor, 0) * 100) / 100, ultimoPagamento: pays.length ? pays[pays.length - 1].date.split('-').reverse().join('/') : '', formas: [...new Set(pays.map((p) => p.forma).filter(Boolean))].join(', '), naLista: lista.has(number) }
+    if (r.canceled) return { ...common, status: 'cancelada' as const, texto: 'Multa cancelada (andamento MULTA CANCELADA)' }
+    if (r.paid && !pays.length) return { ...common, status: 'pago' as const, texto: 'Houve pagamento: andamento MULTA PAGA no processo' }
+    if (!pays.length) return { ...common, status: 'nao-pago' as const, texto: noRel ? 'Sem pagamento pelo andamento; relatório de recebimentos não carregado: conferir no SISCAF' : 'NÃO houve pagamento de multa localizado' }
+    const done = pays.some((p) => { const t = installment(p.parcela); return !t || t.k >= t.n || isCreditCard(p.forma) })
+    return { ...common, status: done ? 'pago' as const : 'parcial' as const, texto: done ? 'Houve pagamento: multa quitada' : 'Houve pagamento PARCIAL: parcelamento incompleto' }
+  })
+}
