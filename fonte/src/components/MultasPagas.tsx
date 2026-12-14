@@ -148,16 +148,16 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
     const L = computeListaCobranca(records, all, (g) => GROUP_LABEL[g as keyof typeof GROUP_LABEL] || g)
     const wb = XLSX.utils.book_new()
     const add = (name: string, rows: Parameters<typeof listaCobrancaAoa>[0]) => { const ws = XLSX.utils.aoa_to_sheet(listaCobrancaAoa(rows)); ws['!cols'] = [14, 22, 14, 34, 20, 14, 30, 16, 14, 42, 12, 14, 14, 18, 14, 30].map((wch) => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, name) }
-    add('Encaminhar a cobranca', L.encaminhar); add('Conferir (parcelado)', L.conferir); add('Ja pagos - nao encaminhar', L.jaPagos)
+    const naoPagos = [...L.encaminhar, ...L.conferir]
+    add('Nao pagos - encaminhar', naoPagos); add('Ja pagos - nao encaminhar', L.jaPagos)
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Lista para o Financeiro - multas de processos em Notificação de Débito'], [`Gerada em ${new Date().toLocaleDateString('pt-BR')} • consulta aos recebimentos do SISCAF: ${receiptsConsulted(receipts) || 'relatório não carregado'}`], [],
-      ['Encaminhar a cobranca', `${L.encaminhar.length} processo(s) sem nenhum pagamento de multa localizado depois do 1º Auto de Infração.`],
-      ['Conferir (parcelado)', `${L.conferir.length} processo(s) com parcelamento ainda incompleto: conferir o saldo no SISCAF.`],
+      ['Nao pagos - encaminhar', `${naoPagos.length} processo(s) sem multa quitada: ${L.encaminhar.length} sem nenhum pagamento localizado e ${L.conferir.length} com parcelamento incompleto (ver coluna Situação; conferir o saldo no SISCAF).`],
       ['Ja pagos - nao encaminhar', `${L.jaPagos.length} processo(s) com multa quitada (andamento MULTA PAGA ou pagamento localizado).`], [],
       ['Observações'], ['O valor da multa não consta na base de andamentos: preencher a coluna "Valor da multa (R$)" antes de enviar.'],
       ['O cruzamento é pelo CNPJ/CPF do fiscalizado (o relatório de recebimentos não informa a qual Auto de Infração o pagamento se refere): conferir no SISCAF antes de cobrar.'],
       ['Preencher "Checado por" e "Data da checagem" em cada linha conferida.'], ...(L.semRecebimentos ? [['ATENÇÃO: o relatório de recebimentos não estava carregado; nenhum pagamento foi cruzado.']] : [])]), 'Leia-me')
     const saved = await saveFile(`Lista_para_o_Financeiro_${new Date().toISOString().slice(0, 10)}.xlsx`, XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
-    setNote(saved.ok ? `Lista gerada: ${L.encaminhar.length} a encaminhar, ${L.conferir.length} a conferir, ${L.jaPagos.length} já pagos.` : saved.message)
+    setNote(saved.ok ? `Lista gerada: ${L.encaminhar.length + L.conferir.length} não pagos para encaminhar (${L.conferir.length} parcelados incompletos), ${L.jaPagos.length} já pagos.` : saved.message)
   }
 
   async function exportXlsx() {
