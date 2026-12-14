@@ -5,6 +5,7 @@ import { fmtCnpj, loadRegistros, type SavedRegistros } from '../lib/registroPJ'
 import { loadReceipts, type SavedReceipts } from '../lib/recebimentos'
 import { saveFile } from '../lib/saveFile'
 import type { ProcessingResult, RawRow } from '../lib/processData'
+import { MANTIDOS_EVENT, desfazerManter, loadMantidos, manter, syncMantidos, type Mantido } from '../lib/regularizadosMantidos'
 
 const dBR = (iso: string) => iso.split('-').reverse().join('/')
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -16,14 +17,23 @@ export function useRegularizados(result: ProcessingResult | null, rows: RawRow[]
   const [receipts, setReceipts] = useState<SavedReceipts | null>(null)
   const [registros, setRegistros] = useState<SavedRegistros | null>(null)
   useEffect(() => { void loadReceipts().then(setReceipts); void loadRegistros().then(setRegistros) }, [reloadKey])
-  const all = useMemo(() => (result ? computeRegularizados(result, rows, receipts?.payments || [], registros?.registros || null) : []), [result, rows, receipts, registros])
-  return { all, receipts, registros }
+  const [mantidos, setMantidos] = useState<Mantido[]>(() => loadMantidos())
+  useEffect(() => {
+    const on = () => setMantidos(loadMantidos())
+    window.addEventListener(MANTIDOS_EVENT, on); void syncMantidos()
+    return () => window.removeEventListener(MANTIDOS_EVENT, on)
+  }, [])
+  const todos = useMemo(() => (result ? computeRegularizados(result, rows, receipts?.payments || [], registros?.registros || null) : []), [result, rows, receipts, registros])
+  const kept = useMemo(() => new Set(mantidos.map((m) => m.number)), [mantidos])
+  const all = useMemo(() => todos.filter((x) => !kept.has(x.number)), [todos, kept])
+  const mantidosList = useMemo(() => todos.filter((x) => kept.has(x.number)).map((x) => ({ ...x, mantido: mantidos.find((m) => m.number === x.number)! })), [todos, kept, mantidos])
+  return { all, mantidosList, receipts, registros }
 }
 
 /** Panorama dos processos (pedido de 14/12/2026): fiscalizados que se regularizaram dentro do prazo do Auto de Infração e cujo processo ainda não foi arquivado
  *  (o processo deve ser arquivado e, se houver multa, ela deve ser cancelada). Só na tela e no Excel; nunca em relatórios, apresentações nem no celular. */
 export function RegularizadosPrazo({ result, rows, reloadKey, allowExport, onOpenProcesses }: { result: ProcessingResult; rows: RawRow[]; reloadKey: number; allowExport: boolean; onOpenProcesses?: (numbers: string[], label: string) => void }) {
-  const { all, receipts, registros } = useRegularizados(result, rows, reloadKey)
+  const { all, mantidosList, receipts, registros } = useRegularizados(result, rows, reloadKey)
   const [kind, setKind] = useState('')
   const [msg, setMsg] = useState('')
   const list = kind ? all.filter((x) => x.kind === kind) : all
@@ -52,15 +62,17 @@ export function RegularizadosPrazo({ result, rows, reloadKey, allowExport, onOpe
       {list.length > 0 && allowExport && <button type="button" className="ghost-button" onClick={() => void exportXlsx()}>Baixar Excel</button>}
       {msg && <span role="status" style={{ fontSize: 13 }}>{msg}</span>}
     </div>
-    {!list.length ? <p style={{ fontSize: 14, opacity: .8 }}>Nenhum processo nessa situação com as bases carregadas.</p> :
+    {!list.length ? <p style={{ fontSize: 14, opacity: .8 }}>{mantidosList.length ? 'Nenhum processo a sinalizar: os regularizados restantes estão com o AI mantido (abaixo).' : 'Nenhum processo nessa situação com as bases carregadas.'}</p> :
       <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr>{['Fiscal', 'Processo', 'Fiscalizado', 'Regularização', 'Data do AI', 'Fim do prazo', 'Fase atual', ...(allowExport ? ['Multa paga'] : [])].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+        <thead><tr>{['Fiscal', 'Processo', 'Fiscalizado', 'Regularização', 'Data do AI', 'Fim do prazo', 'Fase atual', ...(allowExport ? ['Multa paga', 'Decisão'] : [])].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
         <tbody>{list.map((x: Regularizado) => <tr key={x.number}>
           <td style={td}>{x.fiscal.split(' ')[0]}</td><td style={td}>{onOpenProcesses ? <button type="button" className="link-button" style={{ background: 'none', border: 0, padding: 0, color: '#1b5fb5', textDecoration: 'underline', cursor: 'pointer' }} onClick={() => onOpenProcesses([x.number], x.number)}>{x.number}</button> : x.number}</td>
           <td style={td}>{x.inspected}<div style={{ fontSize: 11, opacity: .7 }}>{fmtCnpj(x.document.replace(/\D/g, ''))}</div></td>
           <td style={td}>{x.kind}<div style={{ fontSize: 11, opacity: .7 }}>em {dBR(x.regularizedOn)}</div></td>
           <td style={td}>{dBR(x.aiDate)}</td><td style={td}>{dBR(x.deadline)}<div style={{ fontSize: 11, opacity: .7 }}>{x.deadlineVia}</div></td>
-          <td style={td}>{x.phase}</td>{allowExport && <td style={td}>{x.fineCount ? <span style={{ color: '#b42318' }}>{x.fineCount} pgto{x.fineCount > 1 ? 's' : ''} • {brl(x.fineValue)}<div style={{ fontSize: 11 }}>cancelar a multa</div></span> : '—'}</td>}
+          <td style={td}>{x.phase}</td>{allowExport && <td style={td}>{x.fineCount ? <span style={{ color: '#b42318' }}>{x.fineCount} pgto{x.fineCount > 1 ? 's' : ''} • {brl(x.fineValue)}<div style={{ fontSize: 11 }}>cancelar a multa</div></span> : '—'}</td>}{allowExport && <td style={td}><button type="button" className="ghost-button" title="A empresa ainda tem débito em aberto no SISCAF (por exemplo, anuidade): o AI continua e o processo sai desta sinalização." onClick={() => { const m = window.prompt('Manter o Auto de Infração. Motivo (só o operador vê no SISCAF):', 'Anuidade 2026 em aberto no SISCAF'); if (m !== null) manter(x.number, m) }}>Manter o AI</button></td>}
         </tr>)}</tbody></table></div>}
+    {mantidosList.length > 0 && <details style={{ marginTop: 10 }}><summary style={{ cursor: 'pointer', fontSize: 14 }}><b>AI mantido pelo operador ({mantidosList.length})</b>: regularizaram no prazo, mas o AI continua</summary>
+      <ul style={{ margin: '6px 0', paddingLeft: 18, fontSize: 13 }}>{mantidosList.map((x) => <li key={x.number}><b>{x.number}</b> • {x.fiscal.split(' ')[0]} • {x.inspected} — {x.mantido.motivo || 'sem motivo anotado'} (desde {dBR(x.mantido.em)}){allowExport && <> <button type="button" className="ghost-button" onClick={() => desfazerManter(x.number)}>Voltar a sinalizar</button></>}</li>)}</ul></details>}
   </div>
 }
