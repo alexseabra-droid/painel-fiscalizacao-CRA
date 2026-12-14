@@ -154,3 +154,12 @@ export function computeMeta(result: ProcessingResult | null, baseDate: Date = re
   const total = metaSeries('Fiscais com meta' + (GOAL_APPLIES_TO_IA ? '' : ' (sem IA)'), true, opened.filter((r) => withGoal.has(r.fiscal)), months, asOf, YEAR_START)
   return { months, rows, total, highlightedFiscal: fiscals.find(isHighlightedFiscal) || null }
 }
+
+/** Processos em Ofício Recurso ao CFA que vão virar Notificação de Débito até a data da projeção, dos fiscais com meta: o mesmo grupo contado em "N em Ofício CFA" (Metas dos Fiscais). */
+export function oficioPendentes(result: ProcessingResult | null, baseDate: Date = result?.generatedAt || new Date()): ProcessRecord[] {
+  if (!result) return []
+  const asOf = metaCutoff(baseDate)
+  const opened = openedInYear(result)
+  const withGoal = new Set([...new Set(opened.map((r) => r.fiscal))].filter((f) => GOAL_APPLIES_TO_IA || !isHighlightedFiscal(f)))
+  return opened.filter((r) => withGoal.has(r.fiscal) && r.oficioDue && r.oficioDue <= OFICIO_PROJECTION_DATE && !(() => { const d = finalizedAfter(r, YEAR_START); return Boolean(d && d <= asOf) })())
+}

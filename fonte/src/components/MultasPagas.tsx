@@ -81,7 +81,7 @@ function CobrancaAnos({ items, year }: { items: Cobranca[]; year: number }) {
   </tbody></table></div>
 }
 
-export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allowExport, rows, extras }: { part?: 'pagas' | 'cobranca' | 'lista'; reloadKey: number; onReceiptsChange: () => void; allowExport: boolean; rows: RawRow[]; extras?: Record<string, string[]> }) {
+export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allowExport, rows, extras, oficioNumbers }: { oficioNumbers?: string[]; part?: 'pagas' | 'cobranca' | 'lista'; reloadKey: number; onReceiptsChange: () => void; allowExport: boolean; rows: RawRow[]; extras?: Record<string, string[]> }) {
   const records = useMemo(() => computeMultas(rows, extras).records, [rows, extras])
   const [receipts, setReceipts] = useState<SavedReceipts | null>(null)
   const [note, setNote] = useState('')
@@ -195,7 +195,7 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
     </div>
 
     </>}
-    {part === 'lista' && <ListaFinanceiro records={records} payments={all} receipts={receipts} allowExport={allowExport} />}
+    {part === 'lista' && <ListaFinanceiro records={records} payments={all} receipts={receipts} allowExport={allowExport} oficioNumbers={oficioNumbers} />}
     {part === 'cobranca' && <><div className="section-heading compact"><div><p className="eyebrow">COBRANÇA</p><h3>Multas encaminhadas para cobrança</h3><p>Comunicações internas (CI) ao Financeiro, informadas pela coordenação; não vêm das bases.</p></div></div><CobrancaAnos items={cob} year={cobY} /></>}
     {part === 'cobranca' && <section style={{ margin: '0 0 14px', padding: '12px 14px', border: '1px solid #cfd8e6', borderRadius: 10, background: '#fff' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>

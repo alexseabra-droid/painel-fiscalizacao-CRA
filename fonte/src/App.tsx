@@ -29,7 +29,7 @@ import { SharePanel } from './components/SharePanel'
 import { META_RULES } from './lib/config'
 import { RegionalPanel } from './components/RegionalPanel'
 import { BasesTab } from './components/BasesTab'
-import { computeMeta } from './lib/meta'
+import { computeMeta, oficioPendentes } from './lib/meta'
 import { SectorGoalsTab } from './components/SectorGoalsTab'
 import { InadTab } from './components/InadTab'
 import { RegistroPJTab } from './components/RegistroPJTab'
@@ -135,6 +135,7 @@ function App() {
   const canProcess = hasRows && !processing
   const regAll = useRegularizados(fullResult, parsed.rows, receiptsKey + registrosKey * 1000).all
   const regFlags = useMemo(() => new Map(regAll.map((x) => [x.number, x])), [regAll])
+  const oficioNums = useMemo(() => oficioPendentes(fullResult).map((r) => r.number), [fullResult])
 
   const processStatusMetrics = useMemo(() => computeStatusMetrics(result), [result])
   const statusDashboardRows = useMemo(() => computeStatusDashboardRows(result), [result])
@@ -342,7 +343,7 @@ function App() {
           <div role="tablist" aria-label="Subseções de Cobrança" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '0 0 14px' }}>
             {([['enc', 'Multas encaminhadas para cobrança'], ['pagas', 'Multas pagas'], ['lista', 'Lista para o Financeiro']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={cobSub === id} className={cobSub === id ? 'primary-button' : 'secondary-button'} onClick={() => setCobSub(id)}>{label}</button>)}
           </div>
-          <MultasPagas part={cobSub === 'enc' ? 'cobranca' : cobSub === 'lista' ? 'lista' : 'pagas'} rows={parsed.rows} extras={parsed.extras} allowExport={allowReports} reloadKey={receiptsKey} onReceiptsChange={() => setReceiptsKey((k) => k + 1)} />
+          <MultasPagas oficioNumbers={oficioNums} part={cobSub === 'enc' ? 'cobranca' : cobSub === 'lista' ? 'lista' : 'pagas'} rows={parsed.rows} extras={parsed.extras} allowExport={allowReports} reloadKey={receiptsKey} onReceiptsChange={() => setReceiptsKey((k) => k + 1)} />
         </div>}
         {tabAllowed(access, 'inad') && <div className="tab-panel" hidden={tab !== 'inad'}>
           <InadTab reloadKey={receiptsKey} onReceiptsChange={() => setReceiptsKey((k) => k + 1)} rows={parsed.rows} extras={parsed.extras} allowExport={allowReports} onOpenProcess={(n) => applyFilter({ search: n })} knownProcesses={new Set((fullResult || result).allProcesses.map((r) => r.processNumber))} />

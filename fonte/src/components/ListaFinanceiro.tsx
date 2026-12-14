@@ -12,8 +12,18 @@ import { saveFile } from '../lib/saveFile'
 const inp: React.CSSProperties = { font: 'inherit', fontSize: 13, padding: '3px 5px', border: '1px solid #b9c4d4', borderRadius: 5, width: '100%', boxSizing: 'border-box' }
 const box: React.CSSProperties = { margin: '0 0 12px', padding: '10px 12px', border: '1px solid #cfd8e6', borderRadius: 10, background: '#f4f7fb', fontSize: 14 }
 
+const confExcel = (conf: ConferenciaRow[]) => [['Nº do PAF', 'Fiscalizado', 'CNPJ/CPF', 'Fase atual', 'Houve pagamento da multa?', 'Pagamentos localizados', 'Valor pago (R$)', 'Último pagamento', 'Forma(s)', 'Estaria na lista do sistema'], ...conf.map((r) => [r.number, r.inspected, r.cnpj, r.phase, r.texto, r.pagamentos, r.valorPago, r.ultimoPagamento, r.formas, r.naLista ? 'Sim' : 'Não'])]
+const ORDEM: Record<ConferenciaRow['status'], number> = { pago: 0, parcial: 1, 'nao-pago': 2, cancelada: 3, 'nao-encontrado': 4 }
+function ConfResumo({ conf }: { conf: ConferenciaRow[] }) {
+  return <p style={{ margin: '8px 0' }}><b style={{ color: '#0b7d4e' }}>{conf.filter((r) => r.status === 'pago').length}</b> com pagamento • {conf.filter((r) => r.status === 'parcial').length} parcial • <b style={{ color: '#b42318' }}>{conf.filter((r) => r.status === 'nao-pago').length}</b> sem pagamento • {conf.filter((r) => r.status === 'cancelada').length} cancelada(s) • {conf.filter((r) => r.status === 'nao-encontrado').length} não encontrado(s)</p>
+}
+function ConfTabela({ conf }: { conf: ConferenciaRow[] }) {
+  return <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>Nº do PAF</th><th>Fiscalizado</th><th>Fase atual</th><th>Houve pagamento?</th><th>Pagamentos</th><th>Valor pago</th><th>Último</th><th>Forma</th></tr></thead>
+    <tbody>{[...conf].sort((a, b) => ORDEM[a.status] - ORDEM[b.status] || a.number.localeCompare(b.number)).map((r) => <tr key={r.number}><td>{r.number}</td><td>{r.inspected}</td><td>{r.phase || '—'}</td><td style={{ color: r.status === 'nao-pago' ? '#b42318' : r.status === 'pago' ? '#0b7d4e' : undefined, fontWeight: 600 }}>{r.texto}</td><td>{r.pagamentos || '—'}</td><td>{r.pagamentos ? brl(r.valorPago) : '—'}</td><td>{r.ultimoPagamento || '—'}</td><td>{r.formas || '—'}</td></tr>)}</tbody></table></div>
+}
+
 /** Subseção "Lista para o Financeiro" (Cobrança): processos não pagos em Notificação de Débito, no formato do Comunicado ao Financeiro, com texto pronto para o SEI e controle de duplicidade. */
-export function ListaFinanceiro({ records, payments, receipts, allowExport }: { records: MultaRecord[]; payments: Payment[]; receipts: SavedReceipts | null; allowExport: boolean }) {
+export function ListaFinanceiro({ records, payments, receipts, allowExport, oficioNumbers = [] }: { records: MultaRecord[]; payments: Payment[]; receipts: SavedReceipts | null; allowExport: boolean; oficioNumbers?: string[] }) {
   const [nEnv, setNEnv] = useState(() => loadEnviados().length)
   useEffect(() => { const on = () => setNEnv(loadEnviados().length); window.addEventListener(ENVIADOS_EVENT, on); void syncEnviados(); return () => window.removeEventListener(ENVIADOS_EVENT, on) }, [])
   const lista = useMemo(() => computeListaCobranca(records, payments, (g) => GROUP_LABEL[g as keyof typeof GROUP_LABEL] || g), [records, payments])
@@ -64,10 +74,16 @@ export function ListaFinanceiro({ records, payments, receipts, allowExport }: { 
     const k = marcarEnviados(numbers, opNome, new Date(), antesRef)
     setNote(`${k} processo(s) registrados como já encaminhados${antesRef ? ` (${antesRef})` : ''}; ${numbers.length - k} já estavam registrados.`); setAntes('')
   }
+  const oficioConf = useMemo(() => conferirNumeros(oficioNumbers, records, payments), [oficioNumbers, records, payments])
+  async function baixarOficio() {
+    const ws = XLSX.utils.aoa_to_sheet(confExcel(oficioConf)); ws['!cols'] = [14, 40, 18, 24, 58, 12, 14, 14, 22, 14].map((wch) => ({ wch })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Oficio CFA - pagamento')
+    const saved = await saveFile(`Oficio_Recurso_CFA_multas_pagas_${new Date().toISOString().slice(0, 10)}.xlsx`, XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
+    setNote(saved.ok ? 'Planilha gerada.' : saved.message)
+  }
   const conferirComunicado = () => { const nums = numerosDe(confTxt); if (!nums.length) { setNote('Nenhum número de processo (nnnnn/aaaa) encontrado.'); return } setConf(conferirNumeros(nums, records, payments)) }
   async function baixarConf() {
     if (!conf) return
-    const ws = XLSX.utils.aoa_to_sheet([['Nº do PAF', 'Fiscalizado', 'CNPJ/CPF', 'Fase atual', 'Houve pagamento da multa?', 'Pagamentos localizados', 'Valor pago (R$)', 'Último pagamento', 'Forma(s)', 'Estaria na lista do sistema'], ...conf.map((r) => [r.number, r.inspected, r.cnpj, r.phase, r.texto, r.pagamentos, r.valorPago, r.ultimoPagamento, r.formas, r.naLista ? 'Sim' : 'Não'])])
+    const ws = XLSX.utils.aoa_to_sheet(confExcel(conf))
     ws['!cols'] = [14, 40, 18, 24, 58, 12, 14, 14, 22, 14].map((wch) => ({ wch })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Pagamento por processo')
     const saved = await saveFile(`Conferencia_de_pagamentos_${new Date().toISOString().slice(0, 10)}.xlsx`, XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
     setNote(saved.ok ? 'Planilha gerada.' : saved.message)
@@ -123,13 +139,15 @@ export function ListaFinanceiro({ records, payments, receipts, allowExport }: { 
         <button type="button" className="ghost-button" onClick={() => fileRef.current?.click()}>Carregar planilha…</button>
         {nEnv > 0 && <button type="button" className="ghost-button" onClick={() => { const k = desfazerUltimoLote(); setNote(`${k} processo(s) do último lote voltaram a poder entrar na lista.`) }}>Desfazer o último lote</button>}</div></details>
 
+    {oficioNumbers.length > 0 && <details style={box} open><summary style={{ cursor: 'pointer' }}><b>Ofício Recurso ao CFA para virar Notificação de Débito ({oficioNumbers.length.toLocaleString('pt-BR')})</b>: quais têm multa paga?</summary>
+      <p style={{ margin: '8px 0 4px', fontSize: 13 }}>Os mesmos processos contados como “em Ofício CFA” nas Metas dos Fiscais. Pagamento = andamento “MULTA PAGA” ou relatório de recebimentos (por CNPJ/CPF, depois do 1º AI).{!receipts ? ' Relatório de recebimentos não carregado: só o andamento é considerado.' : ''}</p>
+      <ConfResumo conf={oficioConf} />{allowExport && <p style={{ margin: '0 0 8px' }}><button type="button" className="ghost-button" onClick={() => void baixarOficio()}>Baixar Excel</button></p>}<ConfTabela conf={oficioConf} /></details>}
+
     <details style={box}><summary style={{ cursor: 'pointer' }}><b>Conferir pagamentos de um Comunicado já enviado</b>: houve pagamento da multa ou não?</summary>
       <p style={{ margin: '8px 0 4px' }}>Cole os números dos processos (um por linha; vale colar a coluna “Nº do PAF”). O painel diz, para cada um, se há pagamento de multa (andamento “MULTA PAGA” ou relatório de recebimentos, por CNPJ/CPF depois do 1º AI), com data, valor e forma.{!receipts ? ' O relatório de recebimentos não está carregado: só o andamento será considerado.' : ''}</p>
       <textarea style={{ ...inp, minHeight: 70 }} value={confTxt} onChange={(e) => setConfTxt(e.target.value)} placeholder={'00027/2026\n00132/2026'} aria-label="Processos do comunicado a conferir" />
       <div style={{ display: 'flex', gap: 8, marginTop: 6 }}><button type="button" className="secondary-button" onClick={conferirComunicado} disabled={!confTxt.trim()}>Conferir pagamentos</button>{conf && allowExport && <button type="button" className="ghost-button" onClick={() => void baixarConf()}>Baixar Excel</button>}</div>
-      {conf && <><p style={{ margin: '8px 0' }}><b style={{ color: '#b42318' }}>{conf.filter((r) => r.status === 'nao-pago').length}</b> sem pagamento • <b style={{ color: '#0b7d4e' }}>{conf.filter((r) => r.status === 'pago').length}</b> com pagamento • {conf.filter((r) => r.status === 'parcial').length} parcial • {conf.filter((r) => r.status === 'cancelada').length} cancelada(s) • {conf.filter((r) => r.status === 'nao-encontrado').length} não encontrado(s)</p>
-        <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>Nº do PAF</th><th>Fiscalizado</th><th>Fase atual</th><th>Houve pagamento?</th><th>Pagamentos</th><th>Valor pago</th><th>Último</th><th>Forma</th></tr></thead>
-          <tbody>{conf.map((r) => <tr key={r.number}><td>{r.number}</td><td>{r.inspected}</td><td>{r.phase || '—'}</td><td style={{ color: r.status === 'nao-pago' ? '#b42318' : r.status === 'pago' ? '#0b7d4e' : undefined, fontWeight: 600 }}>{r.texto}</td><td>{r.pagamentos || '—'}</td><td>{r.pagamentos ? brl(r.valorPago) : '—'}</td><td>{r.ultimoPagamento || '—'}</td><td>{r.formas || '—'}</td></tr>)}</tbody></table></div></>}</details>
+      {conf && <><ConfResumo conf={conf} /><ConfTabela conf={conf} /></>}</details>
 
     {ok.length > 0 && <div style={box}><b>Prévia do texto para o SEI</b> <span style={{ fontSize: 12, color: '#5c6b7a' }}>(é este o conteúdo copiado)</span>
       <div style={{ background: '#fff', border: '1px solid #cfd8e6', borderRadius: 8, padding: 12, marginTop: 6, maxHeight: 360, overflow: 'auto', fontFamily: 'Times New Roman, serif', fontSize: 14 }} dangerouslySetInnerHTML={{ __html: doc.html }} /></div>}
