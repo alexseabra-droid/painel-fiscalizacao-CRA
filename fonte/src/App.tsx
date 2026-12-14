@@ -16,6 +16,7 @@ import { TempoFechamento } from './components/TempoFechamento'
 import { MotiveDashboard } from './components/MotiveDashboard'
 import { ManagerOverview } from './components/ManagerOverview'
 import { OverviewHighlights, ProcessosPanorama } from './components/OverviewHighlights'
+import { RegularizadosPrazo } from './components/RegularizadosPrazo'
 import { SummaryStrip } from './components/SummaryStrip'
 import { DownloadPanel } from './components/DownloadPanel'
 import { Icon } from './components/Icon'
@@ -327,6 +328,7 @@ function App() {
         </div>
         {tabAllowed(access, 'panorama') && <div className="tab-panel" hidden={tab !== 'panorama'}>
           <ProcessosPanorama result={fullResult || result} rows={parsed.rows} extras={parsed.extras} canSeeOutras={tabAllowed(access, 'outras')} onOpenProcesses={(numbers, label) => applyFilter({ numbers, listLabel: label })} onTab={(t) => { setTab(t); window.scrollTo({ top: 0 }) }} onPlace={(place) => { applyFilter({ place }); window.scrollTo({ top: 0 }) }} />
+          <RegularizadosPrazo result={fullResult || result} rows={parsed.rows} reloadKey={receiptsKey + registrosKey * 1000} allowExport={allowReports} onOpenProcesses={(numbers, label) => applyFilter({ numbers, listLabel: label })} />
         </div>}
         <div className="tab-panel" hidden={tab !== 'processos'}>
           <OperationalView key={result.generatedAt.getTime()} result={result} processView={processView} pending={pending} />

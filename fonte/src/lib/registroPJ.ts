@@ -14,7 +14,9 @@ import { digits } from './recebimentos'
  * (sem ela, a data de inscrição). CNPJ exato; sem processo no CNPJ exato, vale a raiz (8 dígitos, matriz/filial).
  * A planilha fica guardada só neste navegador (IndexedDB), como as demais bases.
  */
-export type Registro = { cnpj: string; name: string; number: string; inscricao: string; requerimento: string; tipo: string; situacao: string; cidade: string }
+export type Registro = { cnpj: string; name: string; number: string; inscricao: string; requerimento: string; tipo: string; situacao: string; cidade: string
+  /** Datas (AAAA-MM-DD) das responsabilidades técnicas da PJ (coluna ResponsabilidadesTecnicas: "... dd/mm/aaaa - nome"); só nas relações carregadas depois de 14/12/2026. */
+  rts?: string[] }
 export type SavedRegistros = { fileName: string; loadedAt: string; registros: Registro[] }
 
 const DB_NAME = 'fiscflux', STORE = 'bases', KEY = 'registros-pj'
@@ -60,7 +62,7 @@ export function parseRegistros(buffer: ArrayBuffer, fileName: string): SavedRegi
     const cnpj = digits(pick(r, 'CPFCNPJ')), inscricao = iso(pick(r, 'DataInscricao'))
     const cat = normText(String(pick(r, 'Categoria')))
     if (cnpj.length !== 14 || !inscricao || (cat && !cat.includes('jurid'))) continue
-    registros.push({ cnpj, inscricao, requerimento: iso(pick(r, 'DataRequerimentoRegistro')) || inscricao, name: String(pick(r, 'NomeProfissionalEmpresa', 'NomeSocialFantasia')), number: String(pick(r, 'NumeroRegistro', 'NumeroInscricao')), tipo: String(pick(r, 'TipoInscricao')), situacao: String(pick(r, 'SituacaoAtual')), cidade: String(pick(r, 'Cidade')) })
+    registros.push({ cnpj, inscricao, requerimento: iso(pick(r, 'DataRequerimentoRegistro')) || inscricao, name: String(pick(r, 'NomeProfissionalEmpresa', 'NomeSocialFantasia')), number: String(pick(r, 'NumeroRegistro', 'NumeroInscricao')), tipo: String(pick(r, 'TipoInscricao')), situacao: String(pick(r, 'SituacaoAtual')), cidade: String(pick(r, 'Cidade')), rts: [...String(pick(r, 'ResponsabilidadesTecnicas')).matchAll(/(\d{2})\/(\d{2})\/(\d{4})/g)].map((m) => `${m[3]}-${m[2]}-${m[1]}`) })
   }
   if (!registros.length) throw new Error('Nenhuma pessoa jurídica com CNPJ e data de inscrição na planilha.')
   return { fileName, loadedAt: new Date().toISOString(), registros }

@@ -95,7 +95,7 @@ export async function saveDemoEmail(email: string): Promise<boolean> {
 /** Recebimentos, registros de PJ e cobrança FICTÍCIOS, ligados pelo CNPJ às empresas inventadas da base de demonstração (mesma semente: sempre os mesmos números). */
 export type DemoFinance = {
   payments: { cnpj: string; name: string; date: string; valor: number; tipo: string; exercicio: string; parcela: string; forma: string }[]
-  registros: { cnpj: string; name: string; number: string; inscricao: string; requerimento: string; tipo: string; situacao: string; cidade: string }[]
+  registros: { cnpj: string; name: string; number: string; inscricao: string; requerimento: string; tipo: string; situacao: string; cidade: string; rts?: string[] }[]
   cobranca: { text: string; date: string; value: number }[]
 }
 let finCache: { key: string; v: DemoFinance } | null = null
@@ -122,6 +122,10 @@ export function demoFinance(input = new Date()): DemoFinance {
     if (r() < 0.45) { // anuidade PJ (Inadimplência PJ)
       const dt = t0 + (10 + Math.floor(r() * 120)) * DAY
       if (dt <= now) payments.push({ cnpj: cnpjD, name, date: isoD(dt), valor: Math.round((900 + r() * 2600) * 100) / 100, tipo: 'Anuidade Pessoa Jurídica', exercicio: String(new Date(t0).getFullYear()), parcela: '1/1', forma: r() < 0.5 ? 'Boleto' : 'PIX' })
+    }
+    if (ai && String(f.motivoFiscalizacao).includes('RESPONSÁVEL') && r() < 0.45) { // PJ que apresentou o responsável técnico logo depois do AI (dentro do prazo)
+      const dt = ai.dataAndamento!.getTime() + (2 + Math.floor(r() * 9)) * DAY
+      if (dt <= now) { reg++; registros.push({ cnpj: cnpjD, name, number: `DEMO-${String(reg).padStart(4, '0')}`, inscricao: isoD(t0 - 400 * DAY), requerimento: isoD(t0 - 400 * DAY), tipo: 'Principal', situacao: 'Ativo', cidade: String(f.cidade), rts: [isoD(dt)] }) }
     }
     if (String(f.motivoFiscalizacao).includes('REGISTRO DE PESSOA JURÍDICA') && r() < 0.32) { // PJ que se registrou depois do processo
       const dt = t0 + (20 + Math.floor(r() * 160)) * DAY
