@@ -109,6 +109,21 @@ export function BasesTab({ files, rows = [], previews, iaSubjectCount, busy, mes
     {warns.length > 0 && <section className="bases-group bases-fresh"><h4>Atenção: bases desatualizadas <b>{warns.length}</b></h4>{warns.map((w) => <p key={w.text} className={w.level === 'alerta' ? 'bases-message' : 'bases-hint'} role="alert">⚠ {w.text}</p>)}<p className="bases-hint">Atualize as planilhas indicadas para que análises e cruzamentos usem o mesmo período.</p></section>}
     {message && <p className="bases-message" role="status">{busy && <span className="spinner dark" />} {message}</p>}
 
+    {/* Lista de conferência (pedido de 14/12/2026): para não esquecer nenhuma base. */}
+    {(() => {
+      const has = (re: RegExp) => complementary.some((f) => re.test(f.name))
+      const items: [string, string, boolean][] = [
+        ['Andamentos dos processos', 'Implanta / SisDoc: relatório de andamentos (fase, datas, prazos, estoque e metas)', main.length > 0],
+        ['Relação de Processos', 'Implanta: base complementar com Assunto e Motivo da fiscalização', has(/rela[cç][aã]o.*processo/i)],
+        ['Informações de Processos', 'Implanta: base complementar com Assunto, fiscal atual e nº do AI', has(/informa[cç][oõ]es.*processo/i)],
+        ['Relatório de Recebimentos Sintético', 'SISCAF: multas pagas e Inadimplência PJ', sources.length > 0],
+        ['Relação de profissionais e empresas', 'SISCAF: PJ registradas (aba Registro PJ e regularizados)', Boolean(registros)]]
+      const falta = items.filter((i) => !i[2]).length
+      return <section className="bases-group"><h4>Bases a carregar <b>{items.length - falta} de {items.length}</b></h4>
+        <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none', fontSize: 14, lineHeight: 1.7 }}>{items.map(([name, what, ok]) => <li key={name} style={{ color: ok ? '#0b7d4e' : '#b42318' }}>
+          <b>{ok ? '✔' : '✖'} {name}</b> <span style={{ color: '#5c6b7a', fontSize: 13 }}>— {what}{ok ? '' : ' (falta carregar)'}</span></li>)}</ul></section>
+    })()}
+
     <section className="bases-group"><h4>Andamentos dos processos <b>{main.length}</b></h4>
       {main.length ? main.map((f) => row(f, 'main')) : <p className="bases-empty">Nenhuma planilha de andamentos. Sem ela os painéis ficam vazios.</p>}
       <input ref={mainInput} type="file" multiple accept={SHEET_ACCEPT} hidden aria-label="Carregar andamentos" onChange={(e) => { if (e.target.files?.length) addTracked(Array.from(e.target.files)); e.target.value = '' }} />
