@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadCobranca } from '../lib/cobranca'
 import { useRegularizados } from './RegularizadosPrazo'
+import { REGIONAL } from '../lib/config'
 import { computeAbertosPorMes } from '../lib/inicioAno'
 import { computeOndeEsta } from '../lib/ondeEsta'
 import { computeOverview, type OverviewCard } from '../lib/overview'
@@ -29,8 +30,9 @@ export function ActivesChart({ bars, links, onOpen }: { bars: NonNullable<Overvi
 }
 
 /** Um card de "Principais resultados" (Visão geral e celular usam o mesmo desenho). */
-export function HighlightCard({ c, action, links, onOpen }: { c: OverviewCard; action?: React.ReactNode; links?: Record<string, string[]>; onOpen?: (numbers: string[], label: string) => void }) {
-  return <div style={card}><small style={{ opacity: .7 }}>{c.kicker}</small><span style={big}>{c.value}</span>
+export function HighlightCard({ c, action, links, onOpen, drag }: { c: OverviewCard; action?: React.ReactNode; links?: Record<string, string[]>; onOpen?: (numbers: string[], label: string) => void; drag?: React.HTMLAttributes<HTMLDivElement> & { over?: boolean; dragging?: boolean } }) {
+  const { over, dragging, ...dragProps } = drag || {}
+  return <div {...dragProps} title={drag ? 'Arraste para mudar a ordem' : undefined} style={{ ...card, ...(drag ? { cursor: 'grab' } : {}), ...(over ? { outline: '3px dashed #1b5fb5', outlineOffset: 2 } : {}), ...(dragging ? { opacity: .45 } : {}) }}><small style={{ opacity: .7 }}>{c.kicker}</small><span style={big}>{c.value}</span>
     {c.goals && <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none', fontSize: 13, lineHeight: 1.5 }}>{c.goals.map((g) => <li key={g.id} style={{ display: 'flex', gap: 8 }}><span style={{ color: g.reached ? '#0b7d4e' : '#b42318', fontWeight: 700, minWidth: 54, textAlign: 'right' }}>{g.pctText}</span><span title={g.title}>{g.id}. {g.label} <span style={{ opacity: .6 }}>({n(g.done)} de {n(g.planned)})</span></span></li>)}</ul>}
     {c.chart && <ActivesChart bars={c.chart} links={links} onOpen={onOpen} />}
     {c.table && <table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%' }}><tbody>{c.table.map((r, i) => <tr key={i} style={i === 0 ? { color: '#5c6b7a', fontSize: 12 } : undefined}>{r.map((x, j) => <td key={j} style={{ padding: '3px 6px', borderBottom: '1px solid #e6ecf3', textAlign: j ? 'right' : 'left', fontWeight: c.key === 'inicio' ? (/^= |^Ativos em/.test(r[0]) ? 700 : undefined) : i && j === 1 && x !== 'não informado' ? 700 : undefined, color: x.startsWith('+') ? '#0b7d4e' : x.startsWith('-') ? '#b42318' : undefined }}>{x}</td>)}</tr>)}</tbody></table>}
@@ -62,13 +64,27 @@ export function OverviewHighlights({ result, rows, extras, reloadKey, canSee, on
   const regCard: OverviewCard[] = reg.length && canSee('panorama') ? [{ key: 'arquivar', tab: 'panorama', tabLabel: 'Panorama dos processos', kicker: 'PARA ARQUIVAR', value: `${n(reg.length)} ${reg.length === 1 ? 'processo' : 'processos'}`,
     lines: [{ tone: 'bad' as const, text: 'Regularizados dentro do prazo do Auto de Infração e ainda não arquivados: arquivar o processo e cancelar a multa, se houver.' },
       { tone: 'muted' as const, text: [...reg.reduce((m, x) => m.set(x.fiscal.split(' ')[0], (m.get(x.fiscal.split(' ')[0]) || 0) + 1), new Map<string, number>())].map(([f, c]) => `${f} ${n(c)}`).join(' • ') }] }] : []
-  const cards = [...regCard, ...o.cards.filter((c) => !c.detail)].map((c) => c.key !== 'inicio' || !foraCards.length ? c : { ...c, lines: [...c.lines, { text: foraCards.map((f) => `${f.key === 'juridico' ? 'No Jurídico' : 'No CFA'}: ${f.value.split(' ')[0]}`).join(' • ') }, { tone: 'muted' as const, text: 'Detalhes na aba Panorama dos processos.' }] })
+  // Ordem dos quadros (pedido de 14/12/2026): arrastar com o mouse; fica guardada neste navegador.
+  const orderKey = `fiscflux:ordemVisaoGeral:${REGIONAL.sigla}`
+  const [order, setOrder] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem(orderKey) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [] } catch { return [] } })
+  const [dragKey, setDragKey] = useState<string | null>(null), [overKey, setOverKey] = useState<string | null>(null)
+  const cards0 = [...regCard, ...o.cards.filter((c) => !c.detail)].map((c) => c.key !== 'inicio' || !foraCards.length ? c : { ...c, lines: [...c.lines, { text: foraCards.map((f) => `${f.key === 'juridico' ? 'No Jurídico' : 'No CFA'}: ${f.value.split(' ')[0]}`).join(' • ') }, { tone: 'muted' as const, text: 'Detalhes na aba Panorama dos processos.' }] })
+  const rank = (k: string, d: number) => { const x = order.indexOf(k); return x < 0 ? 1000 + d : x }
+  const cards = cards0.map((c, d) => ({ c, r: rank(c.key, d) })).sort((a, b) => a.r - b.r).map((x) => x.c)
+  function moveCard(from: string, to: string) {
+    if (from === to) return
+    const all: string[] = cards.map((c) => c.key as string), forward = all.indexOf(from) < all.indexOf(to)
+    const keys = all.filter((k) => k !== from), at = keys.indexOf(to)
+    keys.splice(at < 0 ? keys.length : at + (forward ? 1 : 0), 0, from) // arrastar para a frente coloca depois do quadro alvo; para trás, antes
+    setOrder(keys); try { localStorage.setItem(orderKey, JSON.stringify(keys)) } catch { /* sem espaço */ }
+  }
+  const resetOrder = () => { setOrder([]); try { localStorage.removeItem(orderKey) } catch { /* ok */ } }
   if (!cards.length) return null
   const missing = [!receipts && 'Recebimentos do SISCAF (multas pagas e Inadimplência PJ)', !registros && canSee('registro') && 'relação de PJ registradas (Registro PJ)'].filter(Boolean)
   return <div className="fiscal-dashboard">
     <div className="section-heading compact"><div><p className="eyebrow">RESUMO</p><h3>Principais resultados de {o.year}</h3>
-      <p>Os mesmos números das abas. Clique para abrir a aba com os detalhes.{missing.length ? ` Para ver também: carregue na aba Bases ${missing.join(' e ')}.` : ''}</p></div></div>
-    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{cards.map((c) => <HighlightCard key={c.key} c={c} action={canSee(c.tab) ? <button type="button" className="ghost-button" style={{ alignSelf: 'flex-start', marginTop: 'auto' }} onClick={() => onTab(c.tab)}>{c.tabLabel} →</button> : null} />)}</div>
+      <p>Os mesmos números das abas. Clique para abrir a aba com os detalhes. <b>Arraste os quadros com o mouse para mudar a ordem</b>{order.length ? <> (<button type="button" className="ghost-button" onClick={resetOrder}>voltar à ordem padrão</button>)</> : null}.{missing.length ? ` Para ver também: carregue na aba Bases ${missing.join(' e ')}.` : ''}</p></div></div>
+    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{cards.map((c) => <HighlightCard key={c.key} c={c} drag={{ draggable: true, over: overKey === c.key && dragKey !== c.key, dragging: dragKey === c.key, onDragStart: (e) => { setDragKey(c.key); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.key) }, onDragOver: (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overKey !== c.key) setOverKey(c.key) }, onDragLeave: () => setOverKey((k) => (k === c.key ? null : k)), onDrop: (e) => { e.preventDefault(); if (dragKey) moveCard(dragKey, c.key); setDragKey(null); setOverKey(null) }, onDragEnd: () => { setDragKey(null); setOverKey(null) } }} action={canSee(c.tab) ? <button type="button" className="ghost-button" style={{ alignSelf: 'flex-start', marginTop: 'auto' }} onClick={() => onTab(c.tab)}>{c.tabLabel} →</button> : null} />)}</div>
   </div>
 }
 
