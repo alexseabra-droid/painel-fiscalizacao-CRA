@@ -44,5 +44,6 @@ export function computeConciliacao(result: ProcessingResult, extras: Record<stri
   const estoque = semIa.filter((p) => inStock(p) && withGoal.has(p.fiscal))
   const depois = semIa.filter((p) => !inStock(p) && withGoal.has(p.fiscal))
   const outros = semIa.length - estoque.length - depois.length
-  return { semIa: semIa.length, estoque: estoque.length, depois: depois.length, outros }
+  const por = (l: typeof semIa) => [...l.reduce((m, p) => m.set(p.fiscal, (m.get(p.fiscal) || 0) + 1), new Map<string, number>())].map(([fiscal, total]) => ({ fiscal, total })).sort((a, b) => b.total - a.total)
+  return { semIa: semIa.length, estoque: estoque.length, depois: depois.length, outros, depoisPor: por(depois), outrosPor: por(semIa.filter((p) => !withGoal.has(p.fiscal))) }
 }
