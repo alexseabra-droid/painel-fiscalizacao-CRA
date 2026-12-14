@@ -5,7 +5,7 @@ import { fmtCnpj, loadRegistros, type SavedRegistros } from '../lib/registroPJ'
 import { loadReceipts, type SavedReceipts } from '../lib/recebimentos'
 import { saveFile } from '../lib/saveFile'
 import type { ProcessingResult, RawRow } from '../lib/processData'
-import { MANTIDOS_EVENT, desfazerManter, loadMantidos, manter, syncMantidos, type Mantido } from '../lib/regularizadosMantidos'
+import { MANTIDOS_EVENT, desfazerManter, loadMantidos, loadOperador, manter, saveOperador, syncMantidos, type Mantido } from '../lib/regularizadosMantidos'
 
 const dBR = (iso: string) => iso.split('-').reverse().join('/')
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -70,9 +70,9 @@ export function RegularizadosPrazo({ result, rows, reloadKey, allowExport, onOpe
           <td style={td}>{x.inspected}<div style={{ fontSize: 11, opacity: .7 }}>{fmtCnpj(x.document.replace(/\D/g, ''))}</div></td>
           <td style={td}>{x.kind}<div style={{ fontSize: 11, opacity: .7 }}>em {dBR(x.regularizedOn)}</div></td>
           <td style={td}>{dBR(x.aiDate)}</td><td style={td}>{dBR(x.deadline)}<div style={{ fontSize: 11, opacity: .7 }}>{x.deadlineVia}</div></td>
-          <td style={td}>{x.phase}</td>{allowExport && <td style={td}>{x.fineCount ? <span style={{ color: '#b42318' }}>{x.fineCount} pgto{x.fineCount > 1 ? 's' : ''} • {brl(x.fineValue)}<div style={{ fontSize: 11 }}>cancelar a multa</div></span> : '—'}</td>}{allowExport && <td style={td}><button type="button" className="ghost-button" title="A empresa ainda tem débito em aberto no SISCAF (por exemplo, anuidade): o AI continua e o processo sai desta sinalização." onClick={() => { const m = window.prompt('Manter o Auto de Infração. Motivo (só o operador vê no SISCAF):', 'Anuidade 2026 em aberto no SISCAF'); if (m !== null) manter(x.number, m) }}>Manter o AI</button></td>}
+          <td style={td}>{x.phase}</td>{allowExport && <td style={td}>{x.fineCount ? <span style={{ color: '#b42318' }}>{x.fineCount} pgto{x.fineCount > 1 ? 's' : ''} • {brl(x.fineValue)}<div style={{ fontSize: 11 }}>cancelar a multa</div></span> : '—'}</td>}{allowExport && <td style={td}><button type="button" className="ghost-button" title="A empresa ainda tem débito em aberto no SISCAF (por exemplo, anuidade): o AI continua e o processo sai desta sinalização." onClick={() => { const m = window.prompt('Manter o Auto de Infração. Motivo (só o operador vê no SISCAF):', 'Anuidade 2026 em aberto no SISCAF'); if (m === null) return; let nome = loadOperador(); if (!nome) { nome = (window.prompt('Seu nome (fica registrado com a data da checagem):', '') || '').trim(); if (nome) saveOperador(nome) } manter(x.number, m, nome) }}>Manter o AI</button></td>}
         </tr>)}</tbody></table></div>}
     {mantidosList.length > 0 && <details style={{ marginTop: 10 }}><summary style={{ cursor: 'pointer', fontSize: 14 }}><b>AI mantido pelo operador ({mantidosList.length})</b>: regularizaram no prazo, mas o AI continua</summary>
-      <ul style={{ margin: '6px 0', paddingLeft: 18, fontSize: 13 }}>{mantidosList.map((x) => <li key={x.number}><b>{x.number}</b> • {x.fiscal.split(' ')[0]} • {x.inspected} — {x.mantido.motivo || 'sem motivo anotado'} (desde {dBR(x.mantido.em)}){allowExport && <> <button type="button" className="ghost-button" onClick={() => desfazerManter(x.number)}>Voltar a sinalizar</button></>}</li>)}</ul></details>}
+      <ul style={{ margin: '6px 0', paddingLeft: 18, fontSize: 13 }}>{mantidosList.map((x) => <li key={x.number}><b>{x.number}</b> • {x.fiscal.split(' ')[0]} • {x.inspected} — {x.mantido.motivo || 'sem motivo anotado'} (checado{x.mantido.por ? <> por <b>{x.mantido.por}</b></> : ''} em {dBR(x.mantido.em)}){allowExport && <> <button type="button" className="ghost-button" onClick={() => desfazerManter(x.number)}>Voltar a sinalizar</button></>}</li>)}</ul></details>}
   </div>
 }

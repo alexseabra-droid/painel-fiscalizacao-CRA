@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { loadCobranca } from '../lib/cobranca'
 import { useRegularizados } from './RegularizadosPrazo'
 import { REGIONAL } from '../lib/config'
@@ -11,9 +11,37 @@ import type { ProcessingResult, RawRow } from '../lib/processData'
 import type { TabId } from './Sidebar'
 
 const n = (v: number) => v.toLocaleString('pt-BR')
-const card: React.CSSProperties = { flex: '1 1 300px', padding: '14px 16px', border: '1px solid #cfd8e6', borderRadius: 12, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
+const card: React.CSSProperties = { flex: '1 1 300px', boxSizing: 'border-box', width: '100%', padding: '14px 16px', border: '1px solid #cfd8e6', borderRadius: 12, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
 const big: React.CSSProperties = { fontSize: 26, fontWeight: 800, color: '#13315c', lineHeight: 1.1 }
 const TONE = { good: { fontSize: 13, color: '#0b7d4e', fontWeight: 700 }, bad: { fontSize: 13, color: '#b42318', fontWeight: 700 }, muted: { fontSize: 13, opacity: .8 }, money: { fontSize: 22, fontWeight: 800, color: '#0b7d4e', lineHeight: 1.2 } } as const
+
+/** Quadros que se moldam ao conteúdo (pedido de 14/12/2026): grade em "alvenaria", cada quadro com a altura do que tem dentro
+ *  e os que têm gráfico/tabela/metas ocupam duas colunas quando há espaço. Só o layout; a ordem e o arrastar continuam nos quadros. */
+const MasonryWide = createContext(false)
+const ROW = 8, GAP = 12
+export function MasonryGrid({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null), [wide, setWide] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setWide(el.clientWidth >= 640)); ro.observe(el); setWide(el.clientWidth >= 640)
+    return () => ro.disconnect()
+  }, [])
+  return <MasonryWide.Provider value={wide}><div ref={ref} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gridAutoRows: ROW, columnGap: GAP, rowGap: 0 }}>{children}</div></MasonryWide.Provider>
+}
+export function MasonryItem({ wantsWide, children }: { wantsWide?: boolean; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null), [span, setSpan] = useState(30), wide = useContext(MasonryWide)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const calc = () => { const h = (el.firstElementChild as HTMLElement | null)?.offsetHeight ?? el.offsetHeight; setSpan(Math.max(1, Math.ceil((h + GAP) / ROW))) }
+    calc()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(calc); if (el.firstElementChild) ro.observe(el.firstElementChild); return () => ro.disconnect()
+  })
+  return <div ref={ref} style={{ gridRowEnd: `span ${span}`, gridColumn: wantsWide && wide ? 'span 2' : undefined, minWidth: 0 }}>{children}</div>
+}
+const wantsWide = (c: OverviewCard) => !!(c.chart || c.table || (c.goals && c.goals.length > 2))
 
 /** Barras empilhadas IA × sem IA; a última (resultado de hoje) em destaque, as demais esmaecidas (pedido de 12/12/2026). */
 export function ActivesChart({ bars, links, onOpen }: { bars: NonNullable<OverviewCard['chart']>; links?: Record<string, string[]>; onOpen?: (numbers: string[], label: string) => void }) {
@@ -85,7 +113,7 @@ export function OverviewHighlights({ result, rows, extras, reloadKey, canSee, on
   return <div className="fiscal-dashboard">
     <div className="section-heading compact"><div><p className="eyebrow">RESUMO</p><h3>Principais resultados de {o.year}</h3>
       <p>Os mesmos números das abas. Clique para abrir a aba com os detalhes. <b>Arraste os quadros com o mouse para mudar a ordem</b>{order.length ? <> (<button type="button" className="ghost-button" onClick={resetOrder}>voltar à ordem padrão</button>)</> : null}.{missing.length ? ` Para ver também: carregue na aba Bases ${missing.join(' e ')}.` : ''}</p></div></div>
-    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>{cards.map((c) => <HighlightCard key={c.key} c={c} drag={{ draggable: true, over: overKey === c.key && dragKey !== c.key, dragging: dragKey === c.key, onDragStart: (e) => { setDragKey(c.key); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.key) }, onDragOver: (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overKey !== c.key) setOverKey(c.key) }, onDragLeave: () => setOverKey((k) => (k === c.key ? null : k)), onDrop: (e) => { e.preventDefault(); if (dragKey) moveCard(dragKey, c.key); setDragKey(null); setOverKey(null) }, onDragEnd: () => { setDragKey(null); setOverKey(null) } }} action={canSee(c.tab) ? <button type="button" className="ghost-button" style={{ alignSelf: 'flex-start', marginTop: 'auto' }} onClick={() => onTab(c.tab)}>{c.tabLabel} →</button> : null} />)}</div>
+    <MasonryGrid>{cards.map((c) => <MasonryItem key={c.key} wantsWide={wantsWide(c)}><HighlightCard c={c} drag={{ draggable: true, over: overKey === c.key && dragKey !== c.key, dragging: dragKey === c.key, onDragStart: (e) => { setDragKey(c.key); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.key) }, onDragOver: (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overKey !== c.key) setOverKey(c.key) }, onDragLeave: () => setOverKey((k) => (k === c.key ? null : k)), onDrop: (e) => { e.preventDefault(); if (dragKey) moveCard(dragKey, c.key); setDragKey(null); setOverKey(null) }, onDragEnd: () => { setDragKey(null); setOverKey(null) } }} action={canSee(c.tab) ? <button type="button" className="ghost-button" style={{ alignSelf: 'flex-start', marginTop: 'auto' }} onClick={() => onTab(c.tab)}>{c.tabLabel} →</button> : null} /></MasonryItem>)}</MasonryGrid>
   </div>
 }
 
@@ -106,8 +134,8 @@ export function ProcessosPanorama({ result, rows, extras, canSeeOutras, onPlace,
   return <div className="fiscal-dashboard" style={{ marginBottom: 16 }}>
     <div className="section-heading compact"><div><p className="eyebrow">PANORAMA DOS PROCESSOS</p><h3>Aberturas por mês</h3>
       <p>Aberturas por mês e processos para arquivar. Os ativos de 2026 estão no quadro da Visão geral; a lista com filtros está na aba Acompanhamento dos Processos.</p></div></div>
-    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>{[...detail, ...foraCards].map((c) => <HighlightCard key={c.key} c={c} links={c.key === 'abertos' ? abertosLinks : undefined} onOpen={onOpenProcesses} action={foraCards.includes(c) ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+    <MasonryGrid>{[...detail, ...foraCards].map((c) => <MasonryItem key={c.key} wantsWide={wantsWide(c)}><HighlightCard c={c} links={c.key === 'abertos' ? abertosLinks : undefined} onOpen={onOpenProcesses} action={foraCards.includes(c) ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
       {onPlace && <button type="button" className="ghost-button" onClick={() => onPlace(c.key === 'juridico' ? 'No Jurídico' : 'No CFA')}>Ver a lista →</button>}
-      {onTab && <button type="button" className="ghost-button" onClick={() => onTab('outras')}>Outras informações →</button>}</div> : undefined} />)}</div>
+      {onTab && <button type="button" className="ghost-button" onClick={() => onTab('outras')}>Outras informações →</button>}</div> : undefined} /></MasonryItem>)}</MasonryGrid>
   </div>
 }
