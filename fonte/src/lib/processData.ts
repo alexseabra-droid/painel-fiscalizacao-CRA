@@ -434,7 +434,10 @@ export async function parseFile(file: File): Promise<ParseResult> {
       const motive = normalizeText(columns.motive ? row[columns.motive] : '')
       if (motive) extraMotives[processNumber] = uniqueText([...(extraMotives[processNumber] || []), motive])
       const aiNumber = columns.aiNumber ? normalizeText(row[columns.aiNumber]) : ''
-      if (aiNumber) extraMotives[AI_NUMBER_PREFIX + processNumber] = [aiNumber]
+      if (aiNumber) { // mais de uma planilha pode trazer o AI: vale a que lista mais Autos de Infração (a Relação traz só o último e às vezes vem em branco)
+        const cnt = (t: string) => (t.match(/\d+\/\d{4}/g) || []).length, k = AI_NUMBER_PREFIX + processNumber
+        if (!extraMotives[k] || cnt(aiNumber) >= cnt(extraMotives[k][0])) extraMotives[k] = [aiNumber]
+      }
       if (columns.subject && isProjetoIASubject(row[columns.subject])) extraMotives[IA_SUBJECT_KEY] = uniqueText([...(extraMotives[IA_SUBJECT_KEY] || []), processNumber])
       if (!hasEventShape) return
       if (snapshot) {

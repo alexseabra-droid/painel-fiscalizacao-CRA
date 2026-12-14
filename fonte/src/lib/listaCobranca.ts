@@ -12,7 +12,7 @@ import { isCreditCard, type Payment } from './recebimentos'
 import type { MultaRecord } from './multas'
 
 export type CobrancaRow = {
-  number: string; fiscal: string; grupo: string; motive: string; inspected: string; cnpj: string; aiNumber: string
+  number: string; fiscal: string; grupo: string; motive: string; inspected: string; cnpj: string; aiNumber: string; aiDateTxt: string
   aiDate: Date | null; aiWhat: string; notificadoEm: Date | null
   situacao: string; pagamentos: number; valorPago: number; ultimoPagamento: string
 }
@@ -29,7 +29,11 @@ export function computeListaCobranca(records: MultaRecord[], payments: Payment[]
     const first = r.ai.filter((a) => a.date).sort((a, b) => a.date!.getTime() - b.date!.getTime())[0]
     const from = first?.date ? iso(first.date) : ''
     const pays = (r.cnpj ? byCnpj.get(r.cnpj) || [] : []).filter((p) => !from || p.date >= from).sort((a, b) => a.date.localeCompare(b.date))
-    const base: CobrancaRow = { number: r.number, fiscal: r.fiscal, grupo: groupLabel(r.group), motive: r.motive, inspected: r.inspected, cnpj: r.cnpj, aiNumber: r.aiNumber || '', aiDate: first?.date || null, aiWhat: first?.what || '', notificadoEm: r.lastDate,
+    const aiNums = (r.aiNumber || '').match(/\d+\/\d{4}/g) || []
+    const sortedAi = r.ai.filter((a) => a.date).sort((a, b) => a.date!.getTime() - b.date!.getTime())
+    // um AI: a data do 1º AI; mais de um: todas as datas (quem cobra escolhe na tela qual AI vale)
+    const aiDates = (aiNums.length > 1 ? sortedAi.map((a) => a.date!.toLocaleDateString('pt-BR')) : sortedAi.slice(0, 1).map((a) => a.date!.toLocaleDateString('pt-BR'))).join('; ')
+    const base: CobrancaRow = { number: r.number, fiscal: r.fiscal, grupo: groupLabel(r.group), motive: r.motiveRaw || r.motive, inspected: r.inspected, cnpj: r.cnpj, aiNumber: aiNums.join('; '), aiDateTxt: aiDates, aiDate: first?.date || null, aiWhat: first?.what || '', notificadoEm: r.lastDate,
       situacao: '', pagamentos: pays.length, valorPago: Math.round(pays.reduce((s, p) => s + p.valor, 0) * 100) / 100, ultimoPagamento: pays.length ? pays[pays.length - 1].date.split('-').reverse().join('/') : '' }
     if (r.paid) { out.jaPagos.push({ ...base, situacao: 'Multa paga (andamento MULTA PAGA no processo)' }); continue }
     if (!pays.length) { out.encaminhar.push({ ...base, situacao: out.semRecebimentos ? 'Relatório de recebimentos não carregado: conferir no SISCAF' : 'Nenhum pagamento de multa localizado' }); continue }
@@ -42,10 +46,10 @@ export function computeListaCobranca(records: MultaRecord[], payments: Payment[]
 
 const dBR = (d: Date | null) => (d ? d.toLocaleDateString('pt-BR') : '')
 /** Formato do Comunicado de cobrança ao Financeiro (modelo usado pela coordenação): Nº do PAF, Nome/Razão Social, CPF/CNPJ, Nº do Auto de infração, Data emissão do AI,
- *  Valor da Multa e Data de vencimento da multa (os dois últimos não constam na base: ficam em branco para preencher) e Tipo de infração. */
-export const comunicadoAoa = (rows: CobrancaRow[]) => [
+ *  Valor da Multa, Data de vencimento da multa e Tipo de infração. Valor e vencimento vêm do que foi digitado na tela (não constam na base). */
+export const comunicadoAoa = (rows: { number: string; inspected: string; cnpj: string; ai?: string; aiNumber?: string; emissao?: string; aiDateTxt?: string; valor?: number | null; venc?: string; motive: string }[]) => [
   ['Nº do PAF', 'Nome/ Razão Social', 'CPF/ CNPJ', 'Nº Auto de infração', 'Data emissão Auto de infração', 'Valor da Multa (R$)', 'Data Vencimento da Multa', 'Tipo de infração'],
-  ...rows.map((r) => [r.number, r.inspected, fmtDoc(r.cnpj), r.aiNumber, dBR(r.aiDate), '', '', r.motive])]
+  ...rows.map((r) => [r.number, r.inspected, fmtDoc(r.cnpj), r.ai ?? r.aiNumber ?? '', r.emissao ?? r.aiDateTxt ?? '', r.valor ?? '', r.venc ?? '', r.motive])]
 /** Conferência interna (não vai ao Financeiro): situação do pagamento e controle de quem checou. */
 export const conferenciaAoa = (rows: CobrancaRow[]) => [
   ['Nº do PAF', 'Fiscal', 'Tipo', 'Notificação de Débito (último andamento)', 'Situação', 'Pagamentos de multa localizados', 'Valor pago (R$)', 'Último pagamento', 'Checado por', 'Data da checagem', 'Observação'],

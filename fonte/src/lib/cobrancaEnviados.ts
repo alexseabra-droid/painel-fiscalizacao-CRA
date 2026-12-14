@@ -5,7 +5,7 @@
 import { REGIONAL } from './config'
 import { isDemo } from './demo'
 
-export type Enviado = { number: string; em: string; lote: string; por?: string }
+export type Enviado = { number: string; em: string; lote: string; por?: string; ref?: string }
 export const ENVIADOS_DOC = 'cadastro/enviados'
 export const ENVIADOS_EVENT = 'fiscflux:enviados'
 const key = () => `fiscflux:cobrancaEnviados:${REGIONAL.sigla}`
@@ -25,9 +25,9 @@ function save(list: Enviado[]) {
   emit()
 }
 /** Registra um lote: processos novos entram com a data e o operador; um número já registrado não é duplicado. Devolve quantos entraram. */
-export function marcarEnviados(numbers: string[], por = '', today = new Date()): number {
+export function marcarEnviados(numbers: string[], por = '', today = new Date(), ref = ''): number {
   const have = new Set(loadEnviados().map((e) => e.number)), lote = `${iso(today)}T${String(today.getHours()).padStart(2, '0')}:${String(today.getMinutes()).padStart(2, '0')}`
-  const novos = [...new Set(numbers)].filter((n) => !have.has(n)).map((number) => ({ number, em: iso(today), lote, ...(por.trim() ? { por: por.trim() } : {}) }))
+  const novos = [...new Set(numbers)].filter((n) => !have.has(n)).map((number) => ({ number, em: iso(today), lote, ...(por.trim() ? { por: por.trim() } : {}), ...(ref.trim() ? { ref: ref.trim() } : {}) }))
   if (novos.length) save([...loadEnviados(), ...novos])
   return novos.length
 }
@@ -40,10 +40,10 @@ export function desfazerUltimoLote(): number {
 export const desfazerEnviado = (number: string) => save(loadEnviados().filter((e) => e.number !== number))
 
 /** Separa o que já foi encaminhado (fica de fora da lista nova) do que é novo. */
-export function semDuplicar<T extends { number: string }>(rows: T[], enviados: Enviado[] = loadEnviados()): { novos: T[]; repetidos: (T & { enviadoEm: string; enviadoPor: string })[] } {
+export function semDuplicar<T extends { number: string }>(rows: T[], enviados: Enviado[] = loadEnviados()): { novos: T[]; repetidos: (T & { enviadoEm: string; enviadoPor: string; enviadoRef: string })[] } {
   const by = new Map(enviados.map((e) => [e.number, e]))
-  const novos: T[] = [], repetidos: (T & { enviadoEm: string; enviadoPor: string })[] = []
-  for (const r of rows) { const e = by.get(r.number); if (e) repetidos.push({ ...r, enviadoEm: e.em.split('-').reverse().join('/'), enviadoPor: e.por || '' }); else novos.push(r) }
+  const novos: T[] = [], repetidos: (T & { enviadoEm: string; enviadoPor: string; enviadoRef: string })[] = []
+  for (const r of rows) { const e = by.get(r.number); if (e) repetidos.push({ ...r, enviadoEm: e.em.split('-').reverse().join('/'), enviadoPor: e.por || '', enviadoRef: e.ref || '' }); else novos.push(r) }
   return { novos, repetidos }
 }
 

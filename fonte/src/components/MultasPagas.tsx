@@ -7,9 +7,7 @@ import type { RawRow } from '../lib/processData'
 import { MOTIVE_GROUPS } from '../lib/executiveReport'
 import { addReceiptFiles, loadReceipts, receiptsConsulted, receiptSources, type Payment, type SavedReceipts } from '../lib/recebimentos'
 import { saveFile } from '../lib/saveFile'
-import { comunicadoAoa, computeListaCobranca, conferenciaAoa } from '../lib/listaCobranca'
-import { ENVIADOS_EVENT, desfazerUltimoLote, loadEnviados, marcarEnviados, semDuplicar, syncEnviados } from '../lib/cobrancaEnviados'
-import { loadOperador, saveOperador } from '../lib/regularizadosMantidos'
+import { ListaFinanceiro } from './ListaFinanceiro'
 import { cobrancaLastYears, cobrancaYear, fmtDate, loadCobranca, parseList, saveCobranca, type Cobranca } from '../lib/cobranca'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -87,8 +85,6 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
   const records = useMemo(() => computeMultas(rows, extras).records, [rows, extras])
   const [receipts, setReceipts] = useState<SavedReceipts | null>(null)
   const [note, setNote] = useState('')
-  const [pend, setPend] = useState<string[] | null>(null), [opNome, setOpNome] = useState(() => loadOperador()), [nEnv, setNEnv] = useState(() => loadEnviados().length)
-  useEffect(() => { const on = () => setNEnv(loadEnviados().length); window.addEventListener(ENVIADOS_EVENT, on); void syncEnviados(); return () => window.removeEventListener(ENVIADOS_EVENT, on) }, [])
   const [year, setYear] = useState<number>(ALL)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => { void loadReceipts().then(setReceipts) }, [reloadKey])
@@ -99,9 +95,6 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
   const cobYears = useMemo(() => [...new Set(cob.map((c) => Number(c.date.slice(0, 4))))].sort((a, b) => b - a), [cob])
 
   const all = useMemo(() => receipts?.payments || [], [receipts])
-  const lista = useMemo(() => computeListaCobranca(records, all, (g) => GROUP_LABEL[g as keyof typeof GROUP_LABEL] || g), [records, all])
-  const { novos: novosLista, repetidos: repetidosLista } = useMemo(() => semDuplicar([...lista.encaminhar, ...lista.conferir]), [lista, nEnv]) // eslint-disable-line react-hooks/exhaustive-deps
-  const naoPagosCount = { conferir: novosLista.filter((x) => lista.conferir.some((y) => y.number === x.number)).length }
   const years = useMemo(() => sampleYears(all, records), [all, records])
   const sel = year === ALL || years.includes(year) ? year : ALL
   const one = sel === ALL ? years[0] ?? new Date().getFullYear() : sel // ano usado na apresentação e nos quadros de um ano só
@@ -151,33 +144,6 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
     ...[...inst.rows, inst.total].map((r) => [r.label, r.payers, r.plans, r.parcels, r.value, r.cardToReceive, Math.round((r.value + r.cardToReceive) * 100) / 100]), [],
     ['Parcelamentos (CPF/CNPJ)', 'Tipo de multa', 'Situação', 'Parcelas pagas', 'Nº de parcelas', 'Valor recebido (R$)', 'A creditar no cartão (R$)'],
     ...inst.plans.filter((x) => x.total > 1).map((x) => [x.payer, x.tipo, x.text, x.paid, x.total, x.value, x.cardToReceive])]
-  async function exportCobranca() {
-    const L = computeListaCobranca(records, all, (g) => GROUP_LABEL[g as keyof typeof GROUP_LABEL] || g)
-    const wb = XLSX.utils.book_new()
-    type Rows = Parameters<typeof comunicadoAoa>[0]
-    const sheet = (name: string, aoa: unknown[][], widths: number[], total = false) => {
-      const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = widths.map((wch) => ({ wch }))
-      if (total) { const last = aoa.length + 1; XLSX.utils.sheet_add_aoa(ws, [['', '', '', '', 'Total:', '', '', '']], { origin: `A${last}` }); ws[`F${last}`] = { t: 'n', f: `SUM(F2:F${Math.max(2, aoa.length)})`, z: '"R$" #,##0.00' }; ws['!ref'] = `A1:H${last}` }
-      XLSX.utils.book_append_sheet(wb, ws, name)
-    }
-    const COM = [14, 44, 20, 16, 16, 16, 16, 44], CONF = [14, 24, 16, 18, 44, 14, 14, 14, 18, 14, 30]
-    const comunicado = (name: string, rows: Rows, total = false) => sheet(name, comunicadoAoa(rows), COM, total)
-    const conferencia = (name: string, rows: Rows) => sheet(name, conferenciaAoa(rows), CONF)
-    const todos = [...L.encaminhar, ...L.conferir], { novos, repetidos } = semDuplicar(todos)
-    comunicado('Comunicado - encaminhar', novos, true); conferencia('Conferencia (interno)', novos)
-    sheet('Ja encaminhados - nao repetir', comunicadoAoa(repetidos).map((r, i) => [...r, i === 0 ? 'Encaminhado em' : repetidos[i - 1].enviadoEm, i === 0 ? 'Encaminhado por' : repetidos[i - 1].enviadoPor]), [...COM, 16, 18]); conferencia('Ja pagos - nao encaminhar', L.jaPagos)
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Lista para o Financeiro - multas de processos em Notificação de Débito'], [`Gerada em ${new Date().toLocaleDateString('pt-BR')} • consulta aos recebimentos do SISCAF: ${receiptsConsulted(receipts) || 'relatório não carregado'}`], [],
-      ['Comunicado - encaminhar', `${novos.length} processo(s) NOVOS, sem multa quitada e ainda não encaminhados: ${novos.filter((x) => L.encaminhar.some((y) => y.number === x.number)).length} sem nenhum pagamento localizado e ${novos.filter((x) => L.conferir.some((y) => y.number === x.number)).length} com parcelamento incompleto (ver aba Conferencia; conferir o saldo no SISCAF). Layout do Comunicado ao Financeiro; preencher Valor e Data de vencimento da multa, que não constam na base.`],
-      ['Ja encaminhados - nao repetir', `${repetidos.length} processo(s) não pagos que JÁ foram encaminhados em listas anteriores (controle pelo número do processo): não enviar de novo.`],
-      ['Ja pagos - nao encaminhar', `${L.jaPagos.length} processo(s) com multa quitada (andamento MULTA PAGA ou pagamento localizado).`], [],
-      ['Observações'], ['O valor da multa não consta na base de andamentos: preencher a coluna "Valor da multa (R$)" antes de enviar.'],
-      ['O cruzamento é pelo CNPJ/CPF do fiscalizado (o relatório de recebimentos não informa a qual Auto de Infração o pagamento se refere): conferir no SISCAF antes de cobrar.'],
-      ['Preencher "Checado por" e "Data da checagem" em cada linha conferida. Depois de enviar ao Financeiro, marque a lista como encaminhada no painel para não repetir.'], ...(L.semRecebimentos ? [['ATENÇÃO: o relatório de recebimentos não estava carregado; nenhum pagamento foi cruzado.']] : [])]), 'Leia-me')
-    const saved = await saveFile(`Lista_para_o_Financeiro_${new Date().toISOString().slice(0, 10)}.xlsx`, XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
-    setNote(saved.ok ? `Lista gerada: ${novos.length} novos para encaminhar, ${repetidos.length} já encaminhados antes (fora da lista), ${L.jaPagos.length} já pagos.` : saved.message)
-    if (saved.ok) setPend(novos.map((x) => x.number))
-  }
-
   async function exportXlsx() {
     if (isAll) {
       const wb = XLSX.utils.book_new()
@@ -229,25 +195,7 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
     </div>
 
     </>}
-    {part === 'lista' && <>
-      <div className="section-heading compact"><div><p className="eyebrow">COBRANÇA ADMINISTRATIVA</p><h3>Lista para o Financeiro</h3>
-        <p>Processos em <b>Notificação de Débito</b> com Auto de Infração e sem multa quitada, no formato do Comunicado ao Financeiro. Cruza os pagamentos de multa do Relatório de Recebimentos Analítico (por CNPJ/CPF, depois do 1º AI). Processos <b>já encaminhados</b> em listas anteriores não se repetem (controle pelo número do processo). Valor e vencimento da multa não constam na base: preencha na planilha.</p></div></div>
-      {!receipts && <p role="status" style={{ color: '#b42318', fontSize: 14 }}>Relatório de recebimentos não carregado (aba Bases): nenhum pagamento será cruzado e todos os processos aparecem como não pagos.</p>}
-      <p style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 12px' }}>
-        {allowExport && <button className="primary-button" onClick={() => void exportCobranca()} disabled={!novosLista.length && !repetidosLista.length}>Baixar lista para o Financeiro (Excel)</button>}
-        <span style={{ fontSize: 14 }}><b>{novosLista.length.toLocaleString('pt-BR')}</b> novo(s) a encaminhar{naoPagosCount.conferir ? ` (${naoPagosCount.conferir} com parcelamento incompleto)` : ''} • {repetidosLista.length.toLocaleString('pt-BR')} já encaminhado(s) antes • {lista.jaPagos.length.toLocaleString('pt-BR')} já pago(s)</span></p>
-    {allowExport && (pend?.length || nEnv > 0) ? <div style={{ margin: '0 0 12px', padding: '10px 12px', border: '1px solid #cfd8e6', borderRadius: 10, background: '#f4f7fb', fontSize: 14 }}>
-      {pend?.length ? <form style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); if (opNome.trim()) saveOperador(opNome); const k = marcarEnviados(pend, opNome); setNote(`${k} processo(s) registrados como encaminhados hoje: não entram mais nas próximas listas.`); setPend(null) }}>
-        <span style={{ flex: '1 1 260px' }}><b>Você enviou esta lista ao Financeiro?</b> Registre os {pend.length} processo(s) como encaminhados para não repetir na próxima.</span>
-        <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, gap: 2 }}>Quem encaminhou<input value={opNome} onChange={(e) => setOpNome(e.target.value)} placeholder="Seu nome" /></label>
-        <button type="submit" className="primary-button">Marcar como encaminhados</button><button type="button" className="ghost-button" onClick={() => setPend(null)}>Ainda não enviei</button></form> : null}
-      {nEnv > 0 && <p style={{ margin: pend?.length ? '8px 0 0' : 0 }}>Controle de encaminhados: <b>{nEnv.toLocaleString('pt-BR')}</b> processo(s) já enviados ao Financeiro (a lista não os repete). <button type="button" className="ghost-button" onClick={() => { const k = desfazerUltimoLote(); setNote(`${k} processo(s) do último lote voltaram a poder entrar na lista.`) }}>Desfazer o último lote</button></p>}
-    </div> : null}
-      {novosLista.length > 0 ? <div className="fiscal-dashboard-table-wrap"><table className="fiscal-dashboard-table"><thead><tr><th>Nº do PAF</th><th>Nome/Razão Social</th><th>CPF/CNPJ</th><th>Nº do AI</th><th>Emissão do AI</th><th>Tipo de infração</th><th>Situação</th></tr></thead>
-        <tbody>{novosLista.map((r) => <tr key={r.number}><td>{r.number}</td><td>{r.inspected}</td><td>{r.cnpj}</td><td>{r.aiNumber || '—'}</td><td>{r.aiDate ? r.aiDate.toLocaleDateString('pt-BR') : '—'}</td><td>{r.motive}</td><td>{r.situacao}</td></tr>)}</tbody></table></div>
-        : <p style={{ fontSize: 14, opacity: .8 }}>Nenhum processo novo a encaminhar com as bases carregadas.</p>}
-      {novosLista.length > 0 && !novosLista.some((r) => r.aiNumber) && <p style={{ fontSize: 13, opacity: .8 }}>O nº do Auto de Infração vem da Relação de Processos ou das Informações de Processos (coluna “Nº do Auto de Infração”/NumeroUltimoAutoInfracao). Carregue uma delas em Bases para preenchê-lo.</p>}
-    </>}
+    {part === 'lista' && <ListaFinanceiro records={records} payments={all} receipts={receipts} allowExport={allowExport} />}
     {part === 'cobranca' && <><div className="section-heading compact"><div><p className="eyebrow">COBRANÇA</p><h3>Multas encaminhadas para cobrança</h3><p>Comunicações internas (CI) ao Financeiro, informadas pela coordenação; não vêm das bases.</p></div></div><CobrancaAnos items={cob} year={cobY} /></>}
     {part === 'cobranca' && <section style={{ margin: '0 0 14px', padding: '12px 14px', border: '1px solid #cfd8e6', borderRadius: 10, background: '#fff' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
