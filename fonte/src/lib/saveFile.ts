@@ -22,7 +22,11 @@ export function describeSaveError(code: string | undefined): string {
   }
 }
 
+/** Nível de acesso sem permissão de baixar (outros CRAs): todo download passa por saveFile e é recusado aqui. */
+let exportBlocked = false
+export const setExportBlocked = (v: boolean) => { exportBlocked = v }
 export async function saveFile(filename: string, data: Blob | ArrayBuffer): Promise<SaveResult> {
+  if (exportBlocked) return emit({ ok: false, message: 'Seu nível de acesso não permite baixar arquivos. Você pode consultar e copiar os dados na tela.' })
   // O recurso é consultado a cada clique: ele pode não existir no momento em que a página carrega.
   const runtime = typeof window === 'undefined' ? undefined : (window as unknown as { claude?: ClaudeRuntime }).claude
   if (runtime?.use) {

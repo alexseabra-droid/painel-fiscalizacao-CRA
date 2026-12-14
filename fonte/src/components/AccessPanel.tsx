@@ -4,13 +4,13 @@ import { AccessLevel, AccessList, CRAS, GithubSync, loadGithubSync, normalizeRep
 import { saveFile } from '../lib/saveFile'
 import { accessLink, copyRich, shareLink } from '../lib/share'
 
-const LEVEL_LABEL: Record<AccessLevel, string> = { completo: 'Completo (inclui baixar)', consulta: 'Só consulta' }
+const LEVEL_LABEL: Record<AccessLevel, string> = { completo: 'Completo (inclui baixar)', consulta: 'Só consulta', regional: 'Regional (vê tudo, sem baixar)' }
 type Form = { nome: string; cpf: string; email: string; cra: string; nivel: AccessLevel; conta?: string }
 const EMPTY: Form = { nome: '', cpf: '', email: '', cra: '', nivel: 'consulta' }
 
 /** Link pessoal: no GitHub (se o endereço estiver preenchido) ou na página do Claude. */
 const linkOf = (p: Person, site = '') => (site ? `${site}${p.codigo ? `#codigo=${normalizeCode(p.codigo)}` : ''}` : p.codigo ? accessLink(p.codigo) : shareLink('completo'))
-const levelText = (p: Person) => (effectiveLevel(p) === 'completo' ? 'acesso completo' : 'só consulta')
+const levelText = (p: Person) => ({ completo: 'acesso completo', regional: 'acesso ao regional, sem baixar arquivos', consulta: 'só consulta' }[effectiveLevel(p)])
 /** Mensagem com o link sozinho na linha (WhatsApp e e-mail transformam em link clicável). */
 function inviteMessage(p: Person, site = ''): string {
   return `Olá, ${p.nome}. Seu acesso ao Painel da Fiscalização CRA foi liberado (${levelText(p)}).\n\n` +
@@ -62,7 +62,7 @@ export function AccessPanel({ onClose }: { onClose: () => void }) {
     const next = { repo: ghEdit.repo, token: ghEdit.token.trim() || gh.token }
     try { await saveGithubSync(next); setGh({ repo: normalizeRepo(next.repo), token: next.token }); setGhEdit({ repo: normalizeRepo(next.repo), token: '' }); setNote('Sincronização salva. Use "Sincronizar agora" para testar.') } catch { setNote('Não foi possível salvar.') }
   }
-  async function syncNow() { if (!registry) return; setNote('Sincronizando…'); setNote((await autoSync(registry, legacy, blocked)).trim() || 'Configure o repositório e o token.') }
+  async function syncNow() { if (!registry) return; setNote('Sincronizando…'); try { await saveAdmin(registry, legacy, blocked) } catch { /* segue para o GitHub */ } setNote((await autoSync(registry, legacy, blocked)).trim() || 'Configure o repositório e o token.') }
   async function saveSite() {
     const url = normalizeSiteUrl(siteInput)
     if (siteInput.trim() && !url) { setNote('Endereço inválido: use o endereço completo começando com https://'); return }
@@ -163,7 +163,7 @@ export function AccessPanel({ onClose }: { onClose: () => void }) {
         <div className="access-row">
           <label>E-mail<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" /></label>
           {form.cra && form.cra !== REGIONAL.sigla ? <label>Nível<span style={{ display: 'block', padding: '8px 0', fontSize: 13 }}>Completo (outro CRA: sem limite; usa só as bases do próprio regional)</span></label>
-            : <label>Nível<select value={form.nivel} onChange={(e) => setForm({ ...form, nivel: e.target.value as AccessLevel })}>{(Object.keys(LEVEL_LABEL) as AccessLevel[]).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}</select></label>}
+            : <label>Nível<select value={form.nivel} onChange={(e) => setForm({ ...form, nivel: e.target.value as AccessLevel })}>{(Object.keys(LEVEL_LABEL) as AccessLevel[]).filter((l) => l !== 'regional').map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}</select></label>}
         </div>
         <div className="access-account">
           <span>Conta Claude (opcional)</span>
@@ -184,7 +184,7 @@ export function AccessPanel({ onClose }: { onClose: () => void }) {
       {!registry ? <p className="access-empty">Carregando…</p> : !entries.length ? <p className="access-empty">{filter ? 'Ninguém encontrado.' : 'Ninguém cadastrado ainda: só você usa o painel.'}</p> :
         <ul className="access-list">{entries.map(([key, p]) => <li key={key} className="access-person">
           <div className="access-person-main">
-            <div><strong>{p.nome}</strong> <span className="access-tag">{p.cra}</span> <span className={`access-tag ${effectiveLevel(p)}`}>{effectiveLevel(p) === 'completo' ? 'Completo' : 'Só consulta'}</span></div>
+            <div><strong>{p.nome}</strong> <span className="access-tag">{p.cra}</span> <span className={`access-tag ${effectiveLevel(p)}`}>{{ completo: 'Completo', regional: 'Regional (sem baixar)', consulta: 'Só consulta' }[effectiveLevel(p)]}</span></div>
             <small>CPF {formatCpf(p.cpf)} · {p.email}</small>
             <small>{p.conta ? `Conta Claude: ${accountName(p.conta)}` : 'Entra com código'}{p.codigo ? <> · código <button type="button" className="link-like" onClick={() => setShown(shown === key ? null : key)}>{shown === key ? p.codigo : 'mostrar'}</button></> : null}</small>
           </div>
@@ -201,7 +201,7 @@ export function AccessPanel({ onClose }: { onClose: () => void }) {
         <h4 className="access-sub">Autorizados sem cadastro ({Object.keys(legacy).length})</h4>
         <p className="access-empty">Liberados antes do cadastro. Complete os dados ou remova.</p>
         <ul className="access-list">{Object.entries(legacy).map(([id, level]) => <li key={id}>
-          <span>{names[id]?.name || 'Pessoa sem nome visível'} <small>({level === 'completo' ? 'completo' : 'só consulta'})</small></span>
+          <span>{names[id]?.name || 'Pessoa sem nome visível'} <small>({level === 'completo' ? 'completo' : level === 'regional' ? 'regional, sem baixar' : 'só consulta'})</small></span>
           <span className="access-actions">
             <button type="button" className="ghost-button" onClick={() => openForm(null, { nome: names[id]?.name || '', email: names[id]?.email || '', nivel: level, conta: id })}>Cadastrar</button>
             <button type="button" className="ghost-button" disabled={saving} onClick={() => { const next = { ...legacy }; delete next[id]; void commit(registry || {}, next, 'Acesso removido.') }}>Remover</button>

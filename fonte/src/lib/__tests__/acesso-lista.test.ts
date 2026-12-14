@@ -75,16 +75,16 @@ describe('cadastro e código de acesso', () => {
     expect(pub.users).toEqual({ old: 'consulta', u7: 'completo' })
     expect(Object.values(pub.codes)).toEqual(['completo'])
   })
-  it('outro CRA tem acesso completo; o do próprio regional segue o nível escolhido', async () => {
+  it('outro CRA tem nível regional (vê tudo, sem baixar); o do próprio regional segue o nível escolhido', async () => {
     const { publicFrom, effectiveLevel } = await import('../acesso')
     const reg = {
       a: { nome: 'Pessoa Teste PE', cpf: '', email: '', cra: 'CRA-PE', nivel: 'consulta' as const, conta: 'pe1', criadoEm: '' },
       b: { nome: 'Pessoa Teste BA', cpf: '', email: '', cra: 'CRA-BA', nivel: 'consulta' as const, conta: 'ba1', criadoEm: '' },
     }
-    expect(effectiveLevel(reg.a)).toBe('completo')
+    expect(effectiveLevel(reg.a)).toBe('regional')
     expect(effectiveLevel(reg.b)).toBe('consulta')
     const pub = await publicFrom(reg, {})
-    expect(pub.users).toEqual({ pe1: 'completo', ba1: 'consulta' })
+    expect(pub.users).toEqual({ pe1: 'regional', ba1: 'consulta' })
   })
   it('código válido libera e fica guardado no navegador; inválido não', async () => {
     const { publicFrom, tryCode, resolveAccess } = await import('../acesso')

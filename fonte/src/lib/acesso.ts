@@ -14,7 +14,8 @@
  */
 import { META_RULES, REGIONAL } from './config'
 
-export type AccessLevel = 'completo' | 'consulta'
+/** 'regional': tudo do regional (abas, Meu regional), mas sem baixar arquivos (CRAs de fora do regional do dono). */
+export type AccessLevel = 'completo' | 'consulta' | 'regional'
 export type AccessList = Record<string, AccessLevel>
 /** `bloqueado`: o dono suspendeu o acesso de todos (ninguém além dele entra, mesmo com conta ou código). */
 export type PublicList = { users: AccessList; codes: AccessList; bloqueado?: boolean }
@@ -128,7 +129,7 @@ export function codeFromUrl(): string {
 function levelMap(v: unknown): AccessList {
   const out: AccessList = {}
   if (v && typeof v === 'object') for (const [k, level] of Object.entries(v as Record<string, unknown>)) {
-    if (k && (level === 'completo' || level === 'consulta')) out[k] = level
+    if (k && (level === 'completo' || level === 'consulta' || level === 'regional')) out[k] = level
   }
   return out
 }
@@ -224,7 +225,10 @@ export async function tryCode(code: string): Promise<AccessState | null> {
 }
 export const forgetCode = () => storeCode('')
 
-export const canDownload = (s: AccessState) => s.status === 'owner' || s.status === 'local' || (s.status === 'granted' && s.level === 'completo')
+/** Vê todas as abas (relatórios, Meu regional). */
+export const canDownload = (s: AccessState) => s.status === 'owner' || s.status === 'local' || (s.status === 'granted' && (s.level === 'completo' || s.level === 'regional'))
+/** Pode baixar arquivos (Excel, apresentações, relatórios). O nível 'regional' (outros CRAs) não pode. */
+export const canExport = (s: AccessState) => s.status === 'owner' || s.status === 'local' || (s.status === 'granted' && s.level === 'completo')
 /** Abas do nível "Só consulta" (pedido do Alexandre): Bases, Metas dos Fiscais, Finalizados por mês,
  * Motivos e fases (com link para Processos), Processos (com exportação Excel da tabela filtrada) e Multas pagas (sem downloads).
  * Visão geral e Metas do setor saíram em 11/12/2026 (pedido do Alexandre); Multas pagas também saiu em 11/12/2026. */
@@ -247,7 +251,7 @@ export async function loadAdmin(): Promise<{ registry: Registry; legacy: AccessL
 }
 /** Nível que vale para a pessoa (pedido de 11/12/2026): quem é de OUTRO CRA tem acesso completo, sem limite de abas — usa só as
  *  bases do próprio regional, no navegador dela. O nível escolhido (consulta/completo) vale para o pessoal do regional do dono. */
-export const effectiveLevel = (p: Pick<Person, 'cra' | 'nivel'>): AccessLevel => (p.cra && p.cra !== REGIONAL.sigla ? 'completo' : p.nivel)
+export const effectiveLevel = (p: Pick<Person, 'cra' | 'nivel'>): AccessLevel => (p.cra && p.cra !== REGIONAL.sigla ? 'regional' : p.nivel)
 /** Lista pública derivada do cadastro: só ids e hashes, sem dado pessoal. */
 export async function publicFrom(registry: Registry, legacy: AccessList, blocked = false): Promise<PublicList> {
   const users: AccessList = { ...legacy }; const codes: AccessList = {}

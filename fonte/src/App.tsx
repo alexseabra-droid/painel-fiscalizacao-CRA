@@ -1,4 +1,5 @@
-import { AccessState, canDownload, canView, initialAccess, landingTab, resolveAccess, tabAllowed as tabAllowedBy } from './lib/acesso'
+import { setExportBlocked } from './lib/saveFile'
+import { AccessState, canDownload, canExport, canView, initialAccess, landingTab, resolveAccess, tabAllowed as tabAllowedBy } from './lib/acesso'
 import { DEMO_HIDDEN, demoBase, isDemo, setDemo } from './lib/demo'
 import { AccessPanel } from './components/AccessPanel'
 import { AccessDenied } from './components/AccessDenied'
@@ -77,6 +78,7 @@ function App() {
   const demoGuest = demoLink && accessReal.status !== 'owner' && accessReal.status !== 'local'
   const access: AccessState = demoGuest ? { status: 'granted', level: 'completo' } : accessReal
   const allowReports = canDownload(access)
+  setExportBlocked(!canExport(access) && access.status !== 'loading')
   const isAdmin = access.status === 'owner' || access.status === 'local'
   // Modo demonstração (só o dono; pedido de 11/12/2026): base fictícia, sem as abas que leem relatórios reais guardados.
   const [demo, setDemoState] = useState(false)
