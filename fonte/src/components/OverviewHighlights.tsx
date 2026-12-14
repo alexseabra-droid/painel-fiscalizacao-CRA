@@ -62,7 +62,8 @@ export function OverviewHighlights({ result, rows, extras, reloadKey, canSee, on
   // Sinalização (pedido de 14/12/2026): regularizados dentro do prazo do AI e ainda não arquivados → arquivar o processo e cancelar a multa.
   const reg = useRegularizados(result, rows, reloadKey).all
   const regCard: OverviewCard[] = reg.length && canSee('panorama') ? [{ key: 'arquivar', tab: 'panorama', tabLabel: 'Panorama dos processos', kicker: 'PARA ARQUIVAR', value: `${n(reg.length)} ${reg.length === 1 ? 'processo' : 'processos'}`,
-    lines: [{ tone: 'bad' as const, text: 'Regularizados dentro do prazo do Auto de Infração e ainda não arquivados: arquivar o processo e cancelar a multa, se houver.' },
+    lines: [{ tone: 'bad' as const, text: 'Regularizaram dentro do prazo do Auto de Infração: fazer a FOLHA DE ARQUIVAMENTO (não deviam seguir para Ofício Recurso ao CFA) e cancelar a multa, se houver.' },
+      ...(reg.filter((x) => x.phase === 'Ofício Recurso ao CFA').length ? [{ tone: 'bad' as const, text: `${n(reg.filter((x) => x.phase === 'Ofício Recurso ao CFA').length)} já estão em Ofício Recurso ao CFA` }] : []),
       { tone: 'muted' as const, text: [...reg.reduce((m, x) => m.set(x.fiscal.split(' ')[0], (m.get(x.fiscal.split(' ')[0]) || 0) + 1), new Map<string, number>())].map(([f, c]) => `${f} ${n(c)}`).join(' • ') }] }] : []
   // Ordem dos quadros (pedido de 14/12/2026): arrastar com o mouse; fica guardada neste navegador.
   const orderKey = `fiscflux:ordemVisaoGeral:${REGIONAL.sigla}`
