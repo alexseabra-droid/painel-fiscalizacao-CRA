@@ -151,3 +151,10 @@ describe('versão GitHub (fora do Claude)', () => {
     } finally { g2.fetch = realFetch }
   })
 })
+
+import { tabAllowed as tabAllowedConsulta } from '../acesso'
+it('consulta abre o Panorama dos processos (14/12/2026), mas não a Cobrança', () => {
+  const s = { status: 'granted', level: 'consulta' } as const
+  expect(tabAllowedConsulta(s, 'panorama')).toBe(true)
+  expect(tabAllowedConsulta(s, 'cobranca')).toBe(false)
+})

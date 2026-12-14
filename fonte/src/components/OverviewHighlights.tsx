@@ -56,7 +56,7 @@ export function OverviewHighlights({ result, rows, extras, reloadKey, canSee, on
       ...(l.byFiscal.length ? [{ tone: 'muted' as const, text: l.byFiscal.map((f) => `${f.fiscal.split(' ')[0]} ${n(f.total)}`).join(' • ') }] : []),
       ...(l.over180 ? [{ tone: 'bad' as const, text: `${n(l.over180)} há mais de 180 dias` }] : []),
       { tone: 'muted' as const, text: 'Pelos andamentos do SisDoc, que podem estar incompletos. Só para acompanhamento interno.' }] }))
-  const cards = o.cards.filter((c) => !c.detail).map((c) => c.key !== 'procResumo' || !foraCards.length ? c : { ...c, lines: [...c.lines, { text: foraCards.map((f) => `${f.key === 'juridico' ? 'No Jurídico' : 'No CFA'}: ${f.value.split(' ')[0]}`).join(' • ') }, { tone: 'muted' as const, text: 'Detalhes na aba Panorama dos processos.' }] })
+  const cards = o.cards.filter((c) => !c.detail).map((c) => c.key !== 'inicio' || !foraCards.length ? c : { ...c, lines: [...c.lines, { text: foraCards.map((f) => `${f.key === 'juridico' ? 'No Jurídico' : 'No CFA'}: ${f.value.split(' ')[0]}`).join(' • ') }, { tone: 'muted' as const, text: 'Detalhes na aba Panorama dos processos.' }] })
   if (!cards.length) return null
   const missing = [!receipts && 'Recebimentos do SISCAF (multas pagas e Inadimplência PJ)', !registros && canSee('registro') && 'relação de PJ registradas (Registro PJ)'].filter(Boolean)
   return <div className="fiscal-dashboard">
@@ -81,8 +81,8 @@ export function ProcessosPanorama({ result, rows, extras, canSeeOutras, onPlace,
   const abertosLinks = useMemo(() => Object.fromEntries(computeAbertosPorMes(result, extras).months.map((m) => [m.label, m.ativosNumeros])), [result, extras])
   if (!detail.length && !foraCards.length) return null
   return <div className="fiscal-dashboard" style={{ marginBottom: 16 }}>
-    <div className="section-heading compact"><div><p className="eyebrow">PANORAMA DOS PROCESSOS</p><h3>Ativos, origem em 01/01 e aberturas por mês</h3>
-      <p>Todas as informações de processos juntas. A Visão geral mostra só o resumo; a lista com filtros está na aba Processos.</p></div></div>
+    <div className="section-heading compact"><div><p className="eyebrow">PANORAMA DOS PROCESSOS</p><h3>Aberturas por mês</h3>
+      <p>Aberturas por mês e processos para arquivar. Os ativos de 2026 estão no quadro da Visão geral; a lista com filtros está na aba Acompanhamento dos Processos.</p></div></div>
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{[...detail, ...foraCards].map((c) => <HighlightCard key={c.key} c={c} links={c.key === 'abertos' ? abertosLinks : undefined} onOpen={onOpenProcesses} action={foraCards.includes(c) ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
       {onPlace && <button type="button" className="ghost-button" onClick={() => onPlace(c.key === 'juridico' ? 'No Jurídico' : 'No CFA')}>Ver a lista →</button>}
       {onTab && <button type="button" className="ghost-button" onClick={() => onTab('outras')}>Outras informações →</button>}</div> : undefined} />)}</div>

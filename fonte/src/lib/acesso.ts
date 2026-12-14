@@ -228,7 +228,7 @@ export const canDownload = (s: AccessState) => s.status === 'owner' || s.status 
 /** Abas do nível "Só consulta" (pedido do Alexandre): Bases, Metas dos Fiscais, Finalizados por mês,
  * Motivos e fases (com link para Processos), Processos (com exportação Excel da tabela filtrada) e Multas pagas (sem downloads).
  * Visão geral e Metas do setor saíram em 11/12/2026 (pedido do Alexandre); Multas pagas também saiu em 11/12/2026. */
-export const CONSULTA_TABS = ['bases', 'fiscais', 'mensal', 'motivos', 'processos'] as const
+export const CONSULTA_TABS = ['bases', 'fiscais', 'mensal', 'motivos', 'processos', 'panorama'] as const
 /** Abas só do dono (Diário de bordo, 12/12/2026): nem o acesso completo de outras pessoas as abre. */
 export const OWNER_TABS = ['diario'] as const
 export const tabAllowed = (s: AccessState, tab: string) => ((OWNER_TABS as readonly string[]).includes(tab) ? s.status === 'owner' || s.status === 'local' : canDownload(s) || (CONSULTA_TABS as readonly string[]).includes(tab))

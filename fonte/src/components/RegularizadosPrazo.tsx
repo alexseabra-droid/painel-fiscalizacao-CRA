@@ -48,13 +48,13 @@ export function RegularizadosPrazo({ result, rows, reloadKey, allowExport, onOpe
     </div>
     {!list.length ? <p style={{ fontSize: 14, opacity: .8 }}>Nenhum processo nessa situação com as bases carregadas.</p> :
       <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr>{['Fiscal', 'Processo', 'Fiscalizado', 'Regularização', 'Data do AI', 'Fim do prazo', 'Fase atual', 'Multa paga'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+        <thead><tr>{['Fiscal', 'Processo', 'Fiscalizado', 'Regularização', 'Data do AI', 'Fim do prazo', 'Fase atual', ...(allowExport ? ['Multa paga'] : [])].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
         <tbody>{list.map((x: Regularizado) => <tr key={x.number}>
           <td style={td}>{x.fiscal.split(' ')[0]}</td><td style={td}>{onOpenProcesses ? <button type="button" className="link-button" style={{ background: 'none', border: 0, padding: 0, color: '#1b5fb5', textDecoration: 'underline', cursor: 'pointer' }} onClick={() => onOpenProcesses([x.number], x.number)}>{x.number}</button> : x.number}</td>
           <td style={td}>{x.inspected}<div style={{ fontSize: 11, opacity: .7 }}>{fmtCnpj(x.document.replace(/\D/g, ''))}</div></td>
           <td style={td}>{x.kind}<div style={{ fontSize: 11, opacity: .7 }}>em {dBR(x.regularizedOn)}</div></td>
           <td style={td}>{dBR(x.aiDate)}</td><td style={td}>{dBR(x.deadline)}<div style={{ fontSize: 11, opacity: .7 }}>{x.deadlineVia}</div></td>
-          <td style={td}>{x.phase}</td><td style={td}>{x.fineCount ? <span style={{ color: '#b42318' }}>{x.fineCount} pgto{x.fineCount > 1 ? 's' : ''} • {brl(x.fineValue)}<div style={{ fontSize: 11 }}>cancelar a multa</div></span> : '—'}</td>
+          <td style={td}>{x.phase}</td>{allowExport && <td style={td}>{x.fineCount ? <span style={{ color: '#b42318' }}>{x.fineCount} pgto{x.fineCount > 1 ? 's' : ''} • {brl(x.fineValue)}<div style={{ fontSize: 11 }}>cancelar a multa</div></span> : '—'}</td>}
         </tr>)}</tbody></table></div>}
   </div>
 }
