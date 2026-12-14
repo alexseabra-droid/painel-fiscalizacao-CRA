@@ -1,6 +1,0 @@
-import { formatPercent } from '../lib/format'
-type Props = { globalMetrics: { total: number; completed: number; missing: number; overdue: number } }
-
-export function MetricGrid({ globalMetrics }: Props) {
-  return <div className="metric-grid"><div className="metric-card"><span className="metric-label">PROCESSOS IDENTIFICADOS</span><strong>{globalMetrics.total.toLocaleString('pt-BR')}</strong><span className="metric-caption">processos únicos na base</span></div><div className="metric-card"><span className="metric-label">PERCENTUAL CONCLUÍDO</span><strong className="green-text">{formatPercent(globalMetrics.completed)}</strong><span className="metric-caption">meta mínima: 70%</span></div><div className="metric-card"><span className="metric-label">FALTA PARA A META</span><strong className={globalMetrics.missing ? 'red-text' : 'green-text'}>{formatPercent(globalMetrics.missing)}</strong><span className="metric-caption">cálculo terminal sobre total</span></div><div className="metric-card"><span className="metric-label">PRAZOS VENCIDOS</span><strong className={globalMetrics.overdue ? 'red-text' : 'green-text'}>{globalMetrics.overdue}</strong><span className="metric-caption">datas destacadas em vermelho</span></div></div>
-}
