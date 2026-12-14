@@ -196,6 +196,9 @@ export type ProcessingResult = {
  * As chaves começam com "#" e nunca coincidem com um número de processo.
  */
 export const IA_SUBJECT_KEY = '#assunto-projeto-ia'
+/** Número do Auto de Infração lido da planilha (Relação, Informações ou planilha única), guardado em `extras` por processo: chave AI_NUMBER_PREFIX + nº do processo. */
+export const AI_NUMBER_PREFIX = '#ai-numero:'
+const AI_NUMBER_ALIASES = ['numeroultimoautoinfracao', 'numerodoautodeinfracao', 'ndoautodeinfracao', 'numeroautoinfracao', 'numeroautodeinfracao', 'nautoinfracao', 'numeroai', 'nai']
 export const SUBJECT_READ_KEY = '#assunto-lido'
 export const isProjetoIASubject = (value: unknown) => /\bPROJETO\s*[-–]?\s*I\.?A\b/i.test(String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
 
@@ -403,7 +406,8 @@ export async function parseFile(file: File): Promise<ParseResult> {
       motiveField: findColumn(headers, aliasMap.motive),
       phase: findColumn(headers, aliasMap.phase),
       created: findColumn(headers, aliasMap.created),
-      lastDate: findColumn(headers, aliasMap.lastDate)
+      lastDate: findColumn(headers, aliasMap.lastDate),
+      aiNumber: findColumn(headers, AI_NUMBER_ALIASES)
     }
     // Base resumida: número do processo e fase atual, sem a coluna de andamento. Vira dois andamentos por processo (abertura e fase atual).
     // Só para outros regionais: o CRA-BA usa a base de andamentos do Implanta.
@@ -429,6 +433,8 @@ export async function parseFile(file: File): Promise<ParseResult> {
       if (!processNumber) return
       const motive = normalizeText(columns.motive ? row[columns.motive] : '')
       if (motive) extraMotives[processNumber] = uniqueText([...(extraMotives[processNumber] || []), motive])
+      const aiNumber = columns.aiNumber ? normalizeText(row[columns.aiNumber]) : ''
+      if (aiNumber) extraMotives[AI_NUMBER_PREFIX + processNumber] = [aiNumber]
       if (columns.subject && isProjetoIASubject(row[columns.subject])) extraMotives[IA_SUBJECT_KEY] = uniqueText([...(extraMotives[IA_SUBJECT_KEY] || []), processNumber])
       if (!hasEventShape) return
       if (snapshot) {

@@ -12,7 +12,7 @@ import { isCreditCard, type Payment } from './recebimentos'
 import type { MultaRecord } from './multas'
 
 export type CobrancaRow = {
-  number: string; fiscal: string; grupo: string; inspected: string; cnpj: string
+  number: string; fiscal: string; grupo: string; motive: string; inspected: string; cnpj: string; aiNumber: string
   aiDate: Date | null; aiWhat: string; notificadoEm: Date | null
   situacao: string; pagamentos: number; valorPago: number; ultimoPagamento: string
 }
@@ -29,7 +29,7 @@ export function computeListaCobranca(records: MultaRecord[], payments: Payment[]
     const first = r.ai.filter((a) => a.date).sort((a, b) => a.date!.getTime() - b.date!.getTime())[0]
     const from = first?.date ? iso(first.date) : ''
     const pays = (r.cnpj ? byCnpj.get(r.cnpj) || [] : []).filter((p) => !from || p.date >= from).sort((a, b) => a.date.localeCompare(b.date))
-    const base: CobrancaRow = { number: r.number, fiscal: r.fiscal, grupo: groupLabel(r.group), inspected: r.inspected, cnpj: r.cnpj, aiDate: first?.date || null, aiWhat: first?.what || '', notificadoEm: r.lastDate,
+    const base: CobrancaRow = { number: r.number, fiscal: r.fiscal, grupo: groupLabel(r.group), motive: r.motive, inspected: r.inspected, cnpj: r.cnpj, aiNumber: r.aiNumber || '', aiDate: first?.date || null, aiWhat: first?.what || '', notificadoEm: r.lastDate,
       situacao: '', pagamentos: pays.length, valorPago: Math.round(pays.reduce((s, p) => s + p.valor, 0) * 100) / 100, ultimoPagamento: pays.length ? pays[pays.length - 1].date.split('-').reverse().join('/') : '' }
     if (r.paid) { out.jaPagos.push({ ...base, situacao: 'Multa paga (andamento MULTA PAGA no processo)' }); continue }
     if (!pays.length) { out.encaminhar.push({ ...base, situacao: out.semRecebimentos ? 'Relatório de recebimentos não carregado: conferir no SISCAF' : 'Nenhum pagamento de multa localizado' }); continue }
@@ -41,7 +41,13 @@ export function computeListaCobranca(records: MultaRecord[], payments: Payment[]
 }
 
 const dBR = (d: Date | null) => (d ? d.toLocaleDateString('pt-BR') : '')
-/** Linhas da planilha (cabeçalho + dados); as colunas "Valor da multa", "Checado por" e "Data da checagem" ficam em branco para preenchimento. */
-export const listaCobrancaAoa = (rows: CobrancaRow[]) => [
-  ['Processo', 'Fiscal', 'Tipo', 'Fiscalizado', 'CNPJ/CPF', '1º Auto de Infração', 'Descrição do AI', 'Notificação de Débito (último andamento)', 'Valor da multa (R$)', 'Situação', 'Pagamentos de multa localizados', 'Valor pago (R$)', 'Último pagamento', 'Checado por', 'Data da checagem', 'Observação'],
-  ...rows.map((r) => [r.number, r.fiscal, r.grupo, r.inspected, r.cnpj, dBR(r.aiDate), r.aiWhat, dBR(r.notificadoEm), '', r.situacao, r.pagamentos, r.valorPago, r.ultimoPagamento, '', '', ''])]
+/** Formato do Comunicado de cobrança ao Financeiro (modelo usado pela coordenação): Nº do PAF, Nome/Razão Social, CPF/CNPJ, Nº do Auto de infração, Data emissão do AI,
+ *  Valor da Multa e Data de vencimento da multa (os dois últimos não constam na base: ficam em branco para preencher) e Tipo de infração. */
+export const comunicadoAoa = (rows: CobrancaRow[]) => [
+  ['Nº do PAF', 'Nome/ Razão Social', 'CPF/ CNPJ', 'Nº Auto de infração', 'Data emissão Auto de infração', 'Valor da Multa (R$)', 'Data Vencimento da Multa', 'Tipo de infração'],
+  ...rows.map((r) => [r.number, r.inspected, fmtDoc(r.cnpj), r.aiNumber, dBR(r.aiDate), '', '', r.motive])]
+/** Conferência interna (não vai ao Financeiro): situação do pagamento e controle de quem checou. */
+export const conferenciaAoa = (rows: CobrancaRow[]) => [
+  ['Nº do PAF', 'Fiscal', 'Tipo', 'Notificação de Débito (último andamento)', 'Situação', 'Pagamentos de multa localizados', 'Valor pago (R$)', 'Último pagamento', 'Checado por', 'Data da checagem', 'Observação'],
+  ...rows.map((r) => [r.number, r.fiscal, r.grupo, dBR(r.notificadoEm), r.situacao, r.pagamentos, r.valorPago, r.ultimoPagamento, '', '', ''])]
+const fmtDoc = (d: string) => d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : d

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { FINE_TYPES } from '../multasPagas'
-import { computeListaCobranca, listaCobrancaAoa } from '../listaCobranca'
+import * as XLSX from 'xlsx'
+import { AI_NUMBER_PREFIX, parseFile } from '../processData'
+import { comunicadoAoa, computeListaCobranca, conferenciaAoa } from '../listaCobranca'
 import type { MultaRecord } from '../multas'
 import type { Payment } from '../recebimentos'
 
@@ -22,9 +24,20 @@ describe('lista para o Financeiro', () => {
     expect(L.semRecebimentos).toBe(true)
     expect(L.encaminhar[0].situacao).toMatch(/não carregado/)
   })
-  it('planilha deixa valor da multa e checagem em branco', () => {
-    const [head, row] = listaCobrancaAoa(computeListaCobranca([rec('1/2026', '11')], [pay('99', '2026-05-10')]).encaminhar)
-    expect(row[head.indexOf('Valor da multa (R$)')]).toBe('')
-    expect(row[head.indexOf('Checado por')]).toBe('')
+  it('planilha no layout do Comunicado: valor e vencimento em branco; checagem na conferência', () => {
+    const L = computeListaCobranca([rec('1/2026', '12345678000199', { aiNumber: '00245/2026' })], [pay('99', '2026-05-10')]).encaminhar
+    const [head, row] = comunicadoAoa(L)
+    expect(head).toEqual(['Nº do PAF', 'Nome/ Razão Social', 'CPF/ CNPJ', 'Nº Auto de infração', 'Data emissão Auto de infração', 'Valor da Multa (R$)', 'Data Vencimento da Multa', 'Tipo de infração'])
+    expect(row).toEqual(['1/2026', 'EMPRESA EXEMPLO', '12.345.678/0001-99', '00245/2026', '20/04/2026', '', '', 'FALTA DE REGISTRO'])
+    const [h2, r2] = conferenciaAoa(L)
+    expect(r2[h2.indexOf('Checado por')]).toBe('')
+  })
+  it('lê o nº do Auto de Infração da Relação/Informações (colunas "Nº do Auto de Infração" ou NumeroUltimoAutoInfracao)', async () => {
+    for (const col of ['Nº do Auto de Infração', 'NumeroUltimoAutoInfracao']) {
+      const ws = XLSX.utils.aoa_to_sheet([['NumeroProcesso', 'Assunto', col], ['99001/2026', 'FISCALIZAÇÃO FALTA DE REGISTRO PJ', '00245/2026']])
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Dados')
+      const r = await parseFile(new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'rel.xlsx'))
+      expect(r.extraMotives[AI_NUMBER_PREFIX + '99001/2026']).toEqual(['00245/2026'])
+    }
   })
 })
