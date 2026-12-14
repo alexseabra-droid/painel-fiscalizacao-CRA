@@ -7,7 +7,7 @@ import { isDemo } from '../lib/demo'
 type Rec = { start: () => void; stop: () => void; lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null }
 const speechCtor = (): (new () => Rec) | null => { const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }; return w.SpeechRecognition || w.webkitSpeechRecognition || null }
 const MIC_ERRORS: Record<string, string> = {
-  'not-allowed': 'O navegador bloqueou o microfone. Libere o microfone para esta página (cadeado ao lado do endereço) ou use o microfone do teclado do celular.',
+  'not-allowed': 'O microfone está bloqueado. Libere o microfone para esta página (cadeado ao lado do endereço). Se a página está aberta dentro do aplicativo do Claude, abra-a no navegador do celular (Chrome ou Safari); ou use o microfone do teclado.',
   'service-not-allowed': 'Este navegador não permite o ditado aqui. Use o microfone do teclado do celular.',
   'audio-capture': 'Não encontrei um microfone.', 'network': 'O ditado precisa de internet.'
 }
@@ -31,7 +31,7 @@ export function DiarioTab({ standalone = false }: { standalone?: boolean }) {
   const canSpeak = typeof window !== 'undefined' && Boolean(speechCtor())
 
   useEffect(() => { void syncDiario().then((r) => { setEntries(r.entries); setRemote(r.remote) }) }, [])
-  useEffect(() => () => rec.current?.stop(), [])
+  useEffect(() => () => { want.current = false; rec.current?.stop() }, [])
 
   async function commit(next: DiarioEntry[], okMsg: string) {
     setEntries(next)
@@ -59,21 +59,39 @@ export function DiarioTab({ standalone = false }: { standalone?: boolean }) {
     void commit(entries.map((x) => (x.id === e.id ? { ...x, removido: true, atualizadoEm: new Date().toISOString() } : x)), 'Registro apagado.')
   }
 
+  /** Ditado. No celular (Android/iOS) o modo contínuo repete ou corta o texto: lê frase a frase e reinicia sozinho até tocar em "Parar". */
+  const want = useRef(false)
+  const fails = useRef(0)
+  const isMobile = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
   function startListening() {
     const C = speechCtor(); if (!C) { setMsg('Este navegador não tem ditado. No celular, use o microfone do teclado.'); return }
-    const r = new C(); r.lang = 'pt-BR'; r.continuous = true; r.interimResults = true
-    r.onresult = (ev) => {
-      let finals = '', tmp = ''
-      for (let i = ev.resultIndex; i < ev.results.length; i++) { const res = ev.results[i]; if (res.isFinal) finals += res[0].transcript; else tmp += res[0].transcript }
-      if (finals) setText((cur) => sentence(`${cur}${cur && !/\s$/.test(cur) ? ' ' : ''}${finals.trim()}`))
-      setInterim(tmp)
+    want.current = true; fails.current = 0
+    setViaVoz(true); setMsg(''); setListening(true)
+    const begin = () => {
+      const r = new C(); r.lang = 'pt-BR'; r.continuous = !isMobile(); r.interimResults = true
+      r.onresult = (ev) => {
+        fails.current = 0
+        let finals = '', tmp = ''
+        for (let i = ev.resultIndex; i < ev.results.length; i++) { const res = ev.results[i]; if (res.isFinal) finals += res[0].transcript; else tmp += res[0].transcript }
+        if (finals.trim()) setText((cur) => sentence(`${cur}${cur && !/\s$/.test(cur) ? ' ' : ''}${finals.trim()}`))
+        setInterim(tmp)
+      }
+      r.onerror = (ev) => {
+        if (ev.error === 'no-speech' || ev.error === 'aborted') return
+        want.current = false
+        setMsg(MIC_ERRORS[ev.error] || `O ditado parou (${ev.error}).`); setListening(false)
+      }
+      r.onend = () => {
+        setInterim('')
+        if (want.current && fails.current < 6) { fails.current += 1; setTimeout(() => { if (want.current) { try { begin() } catch { want.current = false; setListening(false) } } }, 250); return }
+        want.current = false; setListening(false)
+      }
+      rec.current = r
+      r.start()
     }
-    r.onerror = (ev) => { if (ev.error !== 'no-speech' && ev.error !== 'aborted') setMsg(MIC_ERRORS[ev.error] || `O ditado parou (${ev.error}).`); setListening(false) }
-    r.onend = () => { setListening(false); setInterim('') }
-    rec.current = r; setViaVoz(true); setMsg(''); setListening(true)
-    try { r.start() } catch { setListening(false) }
+    try { begin() } catch { want.current = false; setListening(false); setMsg('Não consegui iniciar o microfone. Toque em Falar de novo.') }
   }
-  function stopListening() { rec.current?.stop(); rec.current = null; setListening(false); setInterim('') }
+  function stopListening() { want.current = false; rec.current?.stop(); rec.current = null; setListening(false); setInterim('') }
 
   const shown = useMemo(() => filterEntries(entries, filter), [entries, filter])
   const all = useMemo(() => visible(entries), [entries])
