@@ -16,7 +16,7 @@ import { TempoFechamento } from './components/TempoFechamento'
 import { MotiveDashboard } from './components/MotiveDashboard'
 import { ManagerOverview } from './components/ManagerOverview'
 import { OverviewHighlights, ProcessosPanorama } from './components/OverviewHighlights'
-import { RegularizadosPrazo } from './components/RegularizadosPrazo'
+import { RegularizadosPrazo, useRegularizados } from './components/RegularizadosPrazo'
 import { SummaryStrip } from './components/SummaryStrip'
 import { DownloadPanel } from './components/DownloadPanel'
 import { Icon } from './components/Icon'
@@ -133,6 +133,8 @@ function App() {
   const todayLabel = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date())
   const hasRows = parsed.rows.length > 0
   const canProcess = hasRows && !processing
+  const regAll = useRegularizados(fullResult, parsed.rows, receiptsKey + registrosKey * 1000).all
+  const regFlags = useMemo(() => new Map(regAll.map((x) => [x.number, x])), [regAll])
 
   const processStatusMetrics = useMemo(() => computeStatusMetrics(result), [result])
   const statusDashboardRows = useMemo(() => computeStatusDashboardRows(result), [result])
@@ -331,7 +333,7 @@ function App() {
           <RegularizadosPrazo result={fullResult || result} rows={parsed.rows} reloadKey={receiptsKey + registrosKey * 1000} allowExport={allowReports} onOpenProcesses={(numbers, label) => applyFilter({ numbers, listLabel: label })} />
         </div>}
         <div className="tab-panel" hidden={tab !== 'processos'}>
-          <OperationalView key={result.generatedAt.getTime()} result={result} processView={processView} pending={pending} />
+          <OperationalView key={result.generatedAt.getTime()} result={result} processView={processView} pending={pending} flags={regFlags} />
         </div>
         {tabAllowed(access, 'setor') && <div className="tab-panel" hidden={tab !== 'setor'}>
           <SectorGoalsTab rows={parsed.rows} extras={parsed.extras} result={fullResult || result} allowExport={allowReports} onOpenProcesses={(numbers, label) => applyFilter({ numbers, listLabel: label })} />

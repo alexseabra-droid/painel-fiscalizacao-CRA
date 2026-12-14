@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadCobranca } from '../lib/cobranca'
+import { useRegularizados } from './RegularizadosPrazo'
 import { computeAbertosPorMes } from '../lib/inicioAno'
 import { computeOndeEsta } from '../lib/ondeEsta'
 import { computeOverview, type OverviewCard } from '../lib/overview'
@@ -56,7 +57,12 @@ export function OverviewHighlights({ result, rows, extras, reloadKey, canSee, on
       ...(l.byFiscal.length ? [{ tone: 'muted' as const, text: l.byFiscal.map((f) => `${f.fiscal.split(' ')[0]} ${n(f.total)}`).join(' • ') }] : []),
       ...(l.over180 ? [{ tone: 'bad' as const, text: `${n(l.over180)} há mais de 180 dias` }] : []),
       { tone: 'muted' as const, text: 'Pelos andamentos do SisDoc, que podem estar incompletos. Só para acompanhamento interno.' }] }))
-  const cards = o.cards.filter((c) => !c.detail).map((c) => c.key !== 'inicio' || !foraCards.length ? c : { ...c, lines: [...c.lines, { text: foraCards.map((f) => `${f.key === 'juridico' ? 'No Jurídico' : 'No CFA'}: ${f.value.split(' ')[0]}`).join(' • ') }, { tone: 'muted' as const, text: 'Detalhes na aba Panorama dos processos.' }] })
+  // Sinalização (pedido de 14/12/2026): regularizados dentro do prazo do AI e ainda não arquivados → arquivar o processo e cancelar a multa.
+  const reg = useRegularizados(result, rows, reloadKey).all
+  const regCard: OverviewCard[] = reg.length && canSee('panorama') ? [{ key: 'arquivar', tab: 'panorama', tabLabel: 'Panorama dos processos', kicker: 'PARA ARQUIVAR', value: `${n(reg.length)} ${reg.length === 1 ? 'processo' : 'processos'}`,
+    lines: [{ tone: 'bad' as const, text: 'Regularizados dentro do prazo do Auto de Infração e ainda não arquivados: arquivar o processo e cancelar a multa, se houver.' },
+      { tone: 'muted' as const, text: [...reg.reduce((m, x) => m.set(x.fiscal.split(' ')[0], (m.get(x.fiscal.split(' ')[0]) || 0) + 1), new Map<string, number>())].map(([f, c]) => `${f} ${n(c)}`).join(' • ') }] }] : []
+  const cards = [...regCard, ...o.cards.filter((c) => !c.detail)].map((c) => c.key !== 'inicio' || !foraCards.length ? c : { ...c, lines: [...c.lines, { text: foraCards.map((f) => `${f.key === 'juridico' ? 'No Jurídico' : 'No CFA'}: ${f.value.split(' ')[0]}`).join(' • ') }, { tone: 'muted' as const, text: 'Detalhes na aba Panorama dos processos.' }] })
   if (!cards.length) return null
   const missing = [!receipts && 'Recebimentos do SISCAF (multas pagas e Inadimplência PJ)', !registros && canSee('registro') && 'relação de PJ registradas (Registro PJ)'].filter(Boolean)
   return <div className="fiscal-dashboard">

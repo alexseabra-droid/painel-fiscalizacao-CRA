@@ -11,15 +11,21 @@ const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curren
 const th: React.CSSProperties = { textAlign: 'left', padding: '6px 8px', borderBottom: '2px solid #cfd8e6', whiteSpace: 'nowrap', fontSize: 13 }
 const td: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #e6ebf3', fontSize: 13, verticalAlign: 'top' }
 
+/** Regularizados no prazo do AI e não arquivados (carrega os relatórios guardados e calcula); usado na lista, na Visão geral e na tabela de processos. */
+export function useRegularizados(result: ProcessingResult | null, rows: RawRow[], reloadKey: number) {
+  const [receipts, setReceipts] = useState<SavedReceipts | null>(null)
+  const [registros, setRegistros] = useState<SavedRegistros | null>(null)
+  useEffect(() => { void loadReceipts().then(setReceipts); void loadRegistros().then(setRegistros) }, [reloadKey])
+  const all = useMemo(() => (result ? computeRegularizados(result, rows, receipts?.payments || [], registros?.registros || null) : []), [result, rows, receipts, registros])
+  return { all, receipts, registros }
+}
+
 /** Panorama dos processos (pedido de 14/12/2026): fiscalizados que se regularizaram dentro do prazo do Auto de Infração e cujo processo ainda não foi arquivado
  *  (o processo deve ser arquivado e, se houver multa, ela deve ser cancelada). Só na tela e no Excel; nunca em relatórios, apresentações nem no celular. */
 export function RegularizadosPrazo({ result, rows, reloadKey, allowExport, onOpenProcesses }: { result: ProcessingResult; rows: RawRow[]; reloadKey: number; allowExport: boolean; onOpenProcesses?: (numbers: string[], label: string) => void }) {
-  const [receipts, setReceipts] = useState<SavedReceipts | null>(null)
-  const [registros, setRegistros] = useState<SavedRegistros | null>(null)
+  const { all, receipts, registros } = useRegularizados(result, rows, reloadKey)
   const [kind, setKind] = useState('')
   const [msg, setMsg] = useState('')
-  useEffect(() => { void loadReceipts().then(setReceipts); void loadRegistros().then(setRegistros) }, [reloadKey])
-  const all = useMemo(() => computeRegularizados(result, rows, receipts?.payments || [], registros?.registros || null), [result, rows, receipts, registros])
   const list = kind ? all.filter((x) => x.kind === kind) : all
   const kinds = [...new Set(all.map((x) => x.kind))]
   const semRt = Boolean(registros) && !registros!.registros.some((r) => r.rts !== undefined)
