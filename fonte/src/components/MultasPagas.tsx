@@ -7,6 +7,7 @@ import type { RawRow } from '../lib/processData'
 import { MOTIVE_GROUPS } from '../lib/executiveReport'
 import { addReceiptFiles, loadReceipts, receiptsConsulted, receiptSources, type Payment, type SavedReceipts } from '../lib/recebimentos'
 import { saveFile } from '../lib/saveFile'
+import { computeListaCobranca, listaCobrancaAoa } from '../lib/listaCobranca'
 import { cobrancaLastYears, cobrancaYear, fmtDate, loadCobranca, parseList, saveCobranca, type Cobranca } from '../lib/cobranca'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -143,6 +144,22 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
     ...[...inst.rows, inst.total].map((r) => [r.label, r.payers, r.plans, r.parcels, r.value, r.cardToReceive, Math.round((r.value + r.cardToReceive) * 100) / 100]), [],
     ['Parcelamentos (CPF/CNPJ)', 'Tipo de multa', 'Situação', 'Parcelas pagas', 'Nº de parcelas', 'Valor recebido (R$)', 'A creditar no cartão (R$)'],
     ...inst.plans.filter((x) => x.total > 1).map((x) => [x.payer, x.tipo, x.text, x.paid, x.total, x.value, x.cardToReceive])]
+  async function exportCobranca() {
+    const L = computeListaCobranca(records, all, (g) => GROUP_LABEL[g as keyof typeof GROUP_LABEL] || g)
+    const wb = XLSX.utils.book_new()
+    const add = (name: string, rows: Parameters<typeof listaCobrancaAoa>[0]) => { const ws = XLSX.utils.aoa_to_sheet(listaCobrancaAoa(rows)); ws['!cols'] = [14, 22, 14, 34, 20, 14, 30, 16, 14, 42, 12, 14, 14, 18, 14, 30].map((wch) => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, name) }
+    add('Encaminhar a cobranca', L.encaminhar); add('Conferir (parcelado)', L.conferir); add('Ja pagos - nao encaminhar', L.jaPagos)
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Lista para o Financeiro - multas de processos em Notificação de Débito'], [`Gerada em ${new Date().toLocaleDateString('pt-BR')} • consulta aos recebimentos do SISCAF: ${receiptsConsulted(receipts) || 'relatório não carregado'}`], [],
+      ['Encaminhar a cobranca', `${L.encaminhar.length} processo(s) sem nenhum pagamento de multa localizado depois do 1º Auto de Infração.`],
+      ['Conferir (parcelado)', `${L.conferir.length} processo(s) com parcelamento ainda incompleto: conferir o saldo no SISCAF.`],
+      ['Ja pagos - nao encaminhar', `${L.jaPagos.length} processo(s) com multa quitada (andamento MULTA PAGA ou pagamento localizado).`], [],
+      ['Observações'], ['O valor da multa não consta na base de andamentos: preencher a coluna "Valor da multa (R$)" antes de enviar.'],
+      ['O cruzamento é pelo CNPJ/CPF do fiscalizado (o relatório de recebimentos não informa a qual Auto de Infração o pagamento se refere): conferir no SISCAF antes de cobrar.'],
+      ['Preencher "Checado por" e "Data da checagem" em cada linha conferida.'], ...(L.semRecebimentos ? [['ATENÇÃO: o relatório de recebimentos não estava carregado; nenhum pagamento foi cruzado.']] : [])]), 'Leia-me')
+    const saved = await saveFile(`Lista_para_o_Financeiro_${new Date().toISOString().slice(0, 10)}.xlsx`, XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
+    setNote(saved.ok ? `Lista gerada: ${L.encaminhar.length} a encaminhar, ${L.conferir.length} a conferir, ${L.jaPagos.length} já pagos.` : saved.message)
+  }
+
   async function exportXlsx() {
     if (isAll) {
       const wb = XLSX.utils.book_new()
@@ -171,7 +188,7 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
   return <div className="fiscal-dashboard">
     {part === 'pagas' && <>
     <div className="section-heading compact"><div><p className="eyebrow">MULTAS PAGAS</p><h3>Multas pagas por mês e geradas × pagas no ano</h3>
-      <p>Pelo Relatório de Recebimentos Sintético do SISCAF (o mesmo da aba Inadimplência PJ). Conta a data do pagamento; estornos não entram. Fica guardado só neste navegador.</p>
+      <p>Pelo Relatório de Recebimentos Analítico do SISCAF (o mesmo da aba Inadimplência PJ). Conta a data do pagamento; estornos não entram. Fica guardado só neste navegador.</p>
       {META_RULES && <details style={{ fontSize: 13, margin: '4px 0 0' }}><summary>Tipos de débito considerados multa ({FINE_TYPES.length})</summary><ul style={{ margin: '6px 0', paddingLeft: 18 }}>{FINE_TYPES.map((t) => <li key={t}>{t}</li>)}</ul></details>}
       {ignoredFineTypes(all).length > 0 && <p style={{ fontSize: 13, color: '#8a5a00', margin: '4px 0 0' }}>Fora da conta (não estão na lista de multas da fiscalização): {ignoredFineTypes(all).join('; ')}.</p>}</div></div>
     <p style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
@@ -180,7 +197,8 @@ export function MultasPagas({ part = 'pagas', reloadKey, onReceiptsChange, allow
       <span style={{ fontSize: 13 }}>{receipts ? `Em uso: ${receiptSources(receipts).length > 1 ? `${receiptSources(receipts).length} relatórios` : receipts.fileName}${receipts.generatedAt ? ` (gerado em ${receipts.generatedAt})` : ''} · ${n(receipts.payments.length)} pagamentos${receiptSources(receipts).length > 1 ? ' sem repetição' : ''} · gerencie na aba Bases` : 'Nenhum relatório carregado. Pode incluir mais de um.'}</span>
       <label style={{ marginLeft: 'auto' }}>Ano: <select value={sel} onChange={(e) => setYear(Number(e.target.value))}><option value={ALL}>Todos os anos</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
       {allowExport && <button className="primary-button" onClick={() => void exportPptx()}>Gerar apresentação (PPTX)</button>}
-      {allowExport && <button className="secondary-button" onClick={() => void exportXlsx()}>Baixar quadros (Excel)</button>}</p>
+      {allowExport && <button className="secondary-button" onClick={() => void exportXlsx()}>Baixar quadros (Excel)</button>}
+      {allowExport && <button className="secondary-button" onClick={() => void exportCobranca()} title="Processos em Notificação de Débito sem pagamento de multa localizado, para o Financeiro">Lista para o Financeiro (Excel)</button>}</p>
 
     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '0 0 12px' }}>
       {[[`Pagadores ${isAll ? `de ${label}` : `em ${sel}`} (CPF/CNPJ)`, n(who.total)], ['Empresas (CNPJ)', n(who.empresas)], ['Pessoas físicas (CPF)', n(who.pessoas)], ['Municípios com multas pagas', n(byCity.cities)], ['Pagamentos (parcelas)', n(isAll ? sumPay : data.total.payments)], [isAll ? `Valor recebido ${label}` : 'Valor recebido', brl(isAll ? sumVal : data.total.value)], ...(inst.total.cardToReceive ? [['A creditar no cartão (considerado pago)', brl(inst.total.cardToReceive)]] : [])].map(([l, v]) =>

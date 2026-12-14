@@ -85,7 +85,7 @@ const iso = (v: unknown): string => {
   const d = new Date(String(v)); return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10)
 }
 
-/** Lê o "Relatório de Recebimentos Sintético". A data de geração vem da aba "Geracao" (se existir). */
+/** Lê o "Relatório de Recebimentos Analítico". A data de geração vem da aba "Geracao" (se existir). */
 export function parseReceipts(buffer: ArrayBuffer, fileName: string): SavedReceipts {
   const wb = XLSX.read(buffer, { type: 'array', cellDates: true })
   const sheetName = wb.SheetNames.find((n) => normText(n) === 'dados') || wb.SheetNames[0]

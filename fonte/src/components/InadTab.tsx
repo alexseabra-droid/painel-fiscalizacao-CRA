@@ -90,7 +90,7 @@ export function InadTab({ rows, extras, allowExport, onOpenProcess, knownProcess
     <div className="inad-upload">
       <div><strong>Planilha de recebimentos</strong>
         {saved ? <p style={{ margin: '4px 0 0' }}>{receiptSources(saved).length > 1 ? `${receiptSources(saved).length} relatórios: ${receiptSources(saved).map((x) => x.fileName).join('; ')}` : `Arquivo: ${saved.fileName}`} • {saved.payments.length.toLocaleString('pt-BR')} pagamentos ({saved.payments.filter((p) => isInadType(p.tipo)).length.toLocaleString('pt-BR')} de anuidade PJ{saved.payments.some((p) => isInadType(p.tipo)) ? '' : ': o relatório não tem anuidades — gere no SISCAF com Anuidade, Anuidade Proporcional e Anuidade Complementar de PJ'})<br /><strong>Carregada em {stamp(saved.loadedAt)}</strong>{saved.generatedAt && <> • <strong>Pesquisa feita em {saved.generatedAt}</strong></>}</p>
-          : <p style={{ margin: '4px 0 0' }}>Nenhuma planilha carregada ainda. Carregue o “Relatório de Recebimentos Sintético”; ela fica guardada para as próximas vezes.</p>}</div>
+          : <p style={{ margin: '4px 0 0' }}>Nenhuma planilha carregada ainda. Carregue o “Relatório de Recebimentos Analítico”; ela fica guardada para as próximas vezes.</p>}</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <input ref={input} type="file" multiple accept=".xlsx,.xls" hidden onChange={(e) => void onFile(e.target.files)} />
         <button className="primary-button" onClick={() => input.current?.click()}>{saved ? 'Incluir mais planilhas' : 'Carregar planilhas'}</button>
