@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { computeRegularizados, type Regularizado } from '../lib/regularizados'
 import { fmtCnpj, loadRegistros, type SavedRegistros } from '../lib/registroPJ'
@@ -34,6 +34,7 @@ export function useRegularizados(result: ProcessingResult | null, rows: RawRow[]
  *  (o processo deve ser arquivado e, se houver multa, ela deve ser cancelada). Só na tela e no Excel; nunca em relatórios, apresentações nem no celular. */
 export function RegularizadosPrazo({ result, rows, reloadKey, allowExport, onOpenProcesses }: { result: ProcessingResult; rows: RawRow[]; reloadKey: number; allowExport: boolean; onOpenProcesses?: (numbers: string[], label: string) => void }) {
   const { all, mantidosList, receipts, registros } = useRegularizados(result, rows, reloadKey)
+  const [editing, setEditing] = useState<string | null>(null), [motivo, setMotivo] = useState(''), [nome, setNome] = useState('')
   const [kind, setKind] = useState('')
   const [msg, setMsg] = useState('')
   const list = kind ? all.filter((x) => x.kind === kind) : all
@@ -65,13 +66,19 @@ export function RegularizadosPrazo({ result, rows, reloadKey, allowExport, onOpe
     {!list.length ? <p style={{ fontSize: 14, opacity: .8 }}>{mantidosList.length ? 'Nenhum processo a sinalizar: os regularizados restantes estão com o AI mantido (abaixo).' : 'Nenhum processo nessa situação com as bases carregadas.'}</p> :
       <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead><tr>{['Fiscal', 'Processo', 'Fiscalizado', 'Regularização', 'Data do AI', 'Fim do prazo', 'Fase atual', ...(allowExport ? ['Multa paga', 'Decisão'] : [])].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-        <tbody>{list.map((x: Regularizado) => <tr key={x.number}>
+        <tbody>{list.map((x: Regularizado) => <Fragment key={x.number}><tr>
           <td style={td}>{x.fiscal.split(' ')[0]}</td><td style={td}>{onOpenProcesses ? <button type="button" className="link-button" style={{ background: 'none', border: 0, padding: 0, color: '#1b5fb5', textDecoration: 'underline', cursor: 'pointer' }} onClick={() => onOpenProcesses([x.number], x.number)}>{x.number}</button> : x.number}</td>
           <td style={td}>{x.inspected}<div style={{ fontSize: 11, opacity: .7 }}>{fmtCnpj(x.document.replace(/\D/g, ''))}</div></td>
           <td style={td}>{x.kind}<div style={{ fontSize: 11, opacity: .7 }}>em {dBR(x.regularizedOn)}</div></td>
           <td style={td}>{dBR(x.aiDate)}</td><td style={td}>{dBR(x.deadline)}<div style={{ fontSize: 11, opacity: .7 }}>{x.deadlineVia}</div></td>
-          <td style={td}>{x.phase}</td>{allowExport && <td style={td}>{x.fineCount ? <span style={{ color: '#b42318' }}>{x.fineCount} pgto{x.fineCount > 1 ? 's' : ''} • {brl(x.fineValue)}<div style={{ fontSize: 11 }}>cancelar a multa</div></span> : '—'}</td>}{allowExport && <td style={td}><button type="button" className="ghost-button" title="A empresa ainda tem débito em aberto no SISCAF (por exemplo, anuidade): o AI continua e o processo sai desta sinalização." onClick={() => { const m = window.prompt('Manter o Auto de Infração. Motivo (só o operador vê no SISCAF):', 'Anuidade 2026 em aberto no SISCAF'); if (m === null) return; let nome = loadOperador(); if (!nome) { nome = (window.prompt('Seu nome (fica registrado com a data da checagem):', '') || '').trim(); if (nome) saveOperador(nome) } manter(x.number, m, nome) }}>Manter o AI</button></td>}
-        </tr>)}</tbody></table></div>}
+          <td style={td}>{x.phase}</td>{allowExport && <td style={td}>{x.fineCount ? <span style={{ color: '#b42318' }}>{x.fineCount} pgto{x.fineCount > 1 ? 's' : ''} • {brl(x.fineValue)}<div style={{ fontSize: 11 }}>cancelar a multa</div></span> : '—'}</td>}{allowExport && <td style={td}><button type="button" className="ghost-button" title="A empresa ainda tem débito em aberto no SISCAF (por exemplo, anuidade): o AI continua e o processo sai desta sinalização." onClick={() => { setEditing(x.number); setMotivo('Anuidade 2026 em aberto no SISCAF'); setNome(loadOperador()) }}>Manter o AI</button></td>}
+        </tr>{editing === x.number && <tr><td colSpan={allowExport ? 9 : 7} style={{ ...td, background: '#f4f7fb' }}>
+          <form style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); if (nome.trim()) saveOperador(nome); manter(x.number, motivo, nome); setEditing(null) }}>
+            <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, gap: 2, flex: '2 1 260px' }}>Motivo para manter o AI (o que só o operador vê no SISCAF)<input value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus /></label>
+            <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, gap: 2, flex: '1 1 180px' }}>Operador que fez a checagem<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Seu nome" /></label>
+            <button type="submit" className="primary-button">Manter o AI</button>
+            <button type="button" className="ghost-button" onClick={() => setEditing(null)}>Cancelar</button>
+          </form></td></tr>}</Fragment>)}</tbody></table></div>}
     {mantidosList.length > 0 && <details style={{ marginTop: 10 }}><summary style={{ cursor: 'pointer', fontSize: 14 }}><b>AI mantido pelo operador ({mantidosList.length})</b>: regularizaram no prazo, mas o AI continua</summary>
       <ul style={{ margin: '6px 0', paddingLeft: 18, fontSize: 13 }}>{mantidosList.map((x) => <li key={x.number}><b>{x.number}</b> • {x.fiscal.split(' ')[0]} • {x.inspected} — {x.mantido.motivo || 'sem motivo anotado'} (checado{x.mantido.por ? <> por <b>{x.mantido.por}</b></> : ''} em {dBR(x.mantido.em)}){allowExport && <> <button type="button" className="ghost-button" onClick={() => desfazerManter(x.number)}>Voltar a sinalizar</button></>}</li>)}</ul></details>}
   </div>

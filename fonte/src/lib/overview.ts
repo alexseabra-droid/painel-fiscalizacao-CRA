@@ -6,7 +6,7 @@ import { REGIONAL } from './config'
 import { summaryData } from './summaryData'
 import { computeStatusDashboardRows } from './dashboards'
 import { IA_NAME } from './config'
-import { computeAbertosPorMes, computeInicioAno } from './inicioAno'
+import { computeAbertosPorMes, computeConciliacao, computeInicioAno } from './inicioAno'
 import { isHighlightedFiscal } from './meta'
 import { FINAL_PHASES, type ProcessingResult, type RawRow } from './processData'
 import type { TabId } from '../components/Sidebar'
@@ -40,11 +40,11 @@ export function computeOverview(result: ProcessingResult, rows: RawRow[], extras
     // Quadro único dos ativos em 2026 (pedido de 14/12/2026): de onde vêm os ativos (01/01 → hoje) com o total, IA × sem IA e fiscais × Projeto IA.
     const I = computeInicioAno(result, extras), d0 = I.from.toLocaleDateString('pt-BR'), y0 = I.from.getFullYear()
     const row = (label: string, c: { ia: number; semIa: number; total: number }) => [label, n(c.ia), n(c.semIa), n(c.total)]
-    const A = computeAbertosPorMes(result, extras)
+    const A = computeAbertosPorMes(result, extras), C = computeConciliacao(result, extras)
     cards.push({ screenOnly: true, key: 'inicio', tab: 'panorama', tabLabel: 'Panorama dos processos', kicker: `PROCESSOS ATIVOS EM ${y0} NO ${REGIONAL.sigla}`, value: `${n(all.active)} ativos hoje`,
       chart: [{ label: `Ativos em ${d0}`, ...I.start }, { label: 'Finalizados desde então', ...I.finalized }, { label: 'Continuam ativos', ...I.stay }, { label: `Abertos em ${y0} e ativos`, ...I.opened }, { label: 'ATIVOS HOJE', ...I.today, strong: true }],
       table: [['', 'IA', 'Sem IA', 'Total'], row(`Ativos em ${d0}`, I.start), row('(−) Finalizados desde então', I.finalized), row(`= Continuam ativos`, I.stay), row(`(+) Abertos em ${y0} e ativos`, I.opened), row('= Ativos hoje', I.today)],
-      lines: [{ text: `Sem IA: ${n(all.active - (ia?.active ?? 0))}${fis ? ` (${n(fis.active)} dos fiscais${nonIa && nonIa.total ? ` • ${n(nonIa.active)} do ${IA_NAME}` : ''})` : ''} • Criados pela IA: ${n(ia?.active ?? 0)}`},
+      lines: [...(META_RULES && C.estoque ? [{ tone: 'muted' as const, text: `Sem IA ${n(C.semIa)} = ${n(C.estoque)} do estoque de 30/09 dos fiscais com meta (a tabela de fluxo do estoque) + ${n(C.depois)} abertos depois de 30/09 + ${n(C.outros)} de responsáveis sem meta (${IA_NAME} e outros). A tabela de fluxo, por ser só o estoque de 30/09, não conta os dois últimos grupos.` }] : []), { text: `Sem IA: ${n(all.active - (ia?.active ?? 0))}${fis ? ` (${n(fis.active)} dos fiscais${nonIa && nonIa.total ? ` • ${n(nonIa.active)} do ${IA_NAME}` : ''})` : ''} • Criados pela IA: ${n(ia?.active ?? 0)}`},
         { text: `${n(I.stay.total)} dos ${n(I.start.total)} ativos de ${d0} continuam ativos; ${n(I.finalized.total)} já passaram para fase final.${A.total ? ` ${n(A.total)} abertos em ${A.year}, ${n(A.ativos)} ainda ativos.` : ''}` },
         { tone: 'muted', text: `${n(all.finalized)} finalizados • ${n(all.total)} no acervo. Ativo em ${d0} = aberto até 31/12/${y0 - 1} e fora de fase final. Criado pela IA = "PROJETO IA" no assunto${result.iaSubjectNumbers ? '' : ' (sem a coluna: os do fiscal do Projeto IA a partir de 2025)'}.` }] })
     if (A.total) cards.push({ detail: true, key: 'abertos', tab: 'panorama', tabLabel: 'Panorama dos processos', kicker: `PROCESSOS ABERTOS EM ${A.year}, POR MÊS`, value: `${n(A.total)} abertos`,

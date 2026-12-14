@@ -1,4 +1,4 @@
-import { YEAR_START } from './meta'
+import { YEAR_START, computeStockMeta, inStock } from './meta'
 import { finalBefore, type ProcessingResult } from './processData'
 import { iaChecker } from './registroPJ'
 
@@ -32,4 +32,17 @@ export function computeAbertosPorMes(result: ProcessingResult, extras: Record<st
   })
   const last = months.reduce((k, x, i) => (x.total ? i : k), -1)
   return { year, months: months.slice(0, last + 1), total: recs.length, ativos: recs.filter((p) => !p.closed).length }
+}
+
+/** Conciliação (pedido de 14/12/2026): dos ativos sem IA de hoje, quantos são o estoque de 30/09 dos fiscais com meta (o número da tabela de fluxo do estoque)
+ *  e quantos são de fora dele (abertos depois de 30/09, fiscais sem meta, Projeto IA/outro responsável). Mesma regra de `computeStockFlow`. */
+export function computeConciliacao(result: ProcessingResult, extras: Record<string, string[]>) {
+  const isIA = iaChecker(extras)
+  const meta = computeStockMeta(result)
+  const withGoal = new Set((meta?.rows || []).filter((r) => r.applies).map((r) => r.fiscal))
+  const semIa = result.processRecords.filter((p) => !p.closed && !isIA(p.number, p.fiscal, p.year))
+  const estoque = semIa.filter((p) => inStock(p) && withGoal.has(p.fiscal))
+  const depois = semIa.filter((p) => !inStock(p) && withGoal.has(p.fiscal))
+  const outros = semIa.length - estoque.length - depois.length
+  return { semIa: semIa.length, estoque: estoque.length, depois: depois.length, outros }
 }
