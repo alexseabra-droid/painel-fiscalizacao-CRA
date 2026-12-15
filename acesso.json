@@ -7,6 +7,10 @@
   "3fbf040b2a5228aee95312eaa1ffff03ed8032d92d95e3307a20995330b55e1f": "consulta",
   "bb779f63f90e9d891ee39df5a3628c11c9aefbd3d3ea0b8576fd492372a2aa9b": "completo",
   "915dfb13aa71bb46261d0119048cabe0c6811b02e3b6a7c1a4fef1e06c9f817e": "consulta",
-  "d71c7aa2d2e9dfbd09ccdee1161539af40c28ef24e7b9863353dfefc63d8d068": "completo"
+  "d71c7aa2d2e9dfbd09ccdee1161539af40c28ef24e7b9863353dfefc63d8d068": "completo",
+  "e322156c03a8a8586907905c638ddf8ebf8d3a847074cf5423917ed86853dacc": "regional"
+ },
+ "regionais": {
+  "e322156c03a8a8586907905c638ddf8ebf8d3a847074cf5423917ed86853dacc": "CRA-PE"
  }
 }
